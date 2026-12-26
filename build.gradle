@@ -156,7 +156,7 @@ publisher {
 	setChangelog(file("CHANGELOG.md").getText("UTF-8"))
 	setProjectVersion("${project.version}")
 	setDisplayName("${project.version}")
-	setGameVersions("26.3")
+	setGameVersions("26.4.1")
 	setLoaders(loom.platform.get().id())
 	setCurseEnvironment("${libs.versions.version.env.get()}")
 	setArtifact(jar)
