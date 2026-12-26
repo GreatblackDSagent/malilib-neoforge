@@ -14,7 +14,6 @@ import fi.dy.masa.malilib.gui.interfaces.IDialogHandler;
 import fi.dy.masa.malilib.gui.widgets.WidgetListStringListEdit;
 import fi.dy.masa.malilib.gui.widgets.WidgetStringListEditEntry;
 import fi.dy.masa.malilib.render.GuiContext;
-import fi.dy.masa.malilib.render.RenderUtils;
 import fi.dy.masa.malilib.util.GuiUtils;
 import fi.dy.masa.malilib.util.StringUtils;
 import fi.dy.masa.malilib.util.input.ScanCodes;
@@ -121,26 +120,26 @@ public class GuiStringListEdit extends GuiListBase<String, WidgetStringListEditE
     }
 
     @Override
-    public void extractRenderState(@NotNull GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float partialTicks)
+    public void extractRenderState(@NotNull GuiGraphicsExtractor drawContext)
     {
         if (this.getParent() != null)
         {
-            this.getParent().extractRenderState(drawContext, mouseX, mouseY, partialTicks);
+            this.getParent().extractRenderState(drawContext);
         }
 
-        super.extractRenderState(drawContext, mouseX, mouseY, partialTicks);
+        super.extractRenderState(drawContext);
     }
 
     @Override
-    protected void drawScreenBackground(GuiContext ctx, int mouseX, int mouseY)
+    protected void drawScreenBackground(GuiContext ctx)
     {
-        RenderUtils.drawOutlinedBox(ctx, this.dialogLeft, this.dialogTop, this.dialogWidth, this.dialogHeight, 0xFF000000, COLOR_HORIZONTAL_BAR);
+        ctx.drawOutlinedBox(this.dialogLeft, this.dialogTop, this.dialogWidth, this.dialogHeight, 0xFF000000, COLOR_HORIZONTAL_BAR);
     }
 
     @Override
-    protected void drawTitle(GuiContext ctx, int mouseX, int mouseY, float partialTicks)
+    protected void drawTitle(GuiContext ctx)
     {
-        this.drawStringWithShadow(ctx, this.title, this.dialogLeft + 10, this.dialogTop + 6, COLOR_WHITE);
+        ctx.drawStringWithShadow(this.title, this.dialogLeft + 10, this.dialogTop + 6, COLOR_WHITE);
     }
 
     @Override

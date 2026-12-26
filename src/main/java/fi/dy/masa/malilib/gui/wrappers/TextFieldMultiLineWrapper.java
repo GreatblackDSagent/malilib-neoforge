@@ -1,5 +1,6 @@
 package fi.dy.masa.malilib.gui.wrappers;
 
+import fi.dy.masa.malilib.gui.widgets.WidgetBase;
 import org.jspecify.annotations.NonNull;
 
 import net.minecraft.client.input.CharacterEvent;
@@ -11,13 +12,14 @@ import fi.dy.masa.malilib.gui.interfaces.ITextFieldMultiLineListener;
 import fi.dy.masa.malilib.render.GuiContext;
 import fi.dy.masa.malilib.util.input.ScanCodes;
 
-public class TextFieldMultiLineWrapper<T extends GuiTextFieldMultiLine>
+public class TextFieldMultiLineWrapper<T extends GuiTextFieldMultiLine> extends WidgetBase
 {
 	private final T textField;
 	private final ITextFieldMultiLineListener<T> listener;
 
 	public TextFieldMultiLineWrapper(T textField, int lines, ITextFieldMultiLineListener<T> listener)
 	{
+		super(textField.getX(), textField.getY(), textField.getWidth(), textField.getHeight());
 		this.textField = textField;
 		this.listener = listener;
 		this.textField.setLineLimit(lines);
@@ -38,6 +40,7 @@ public class TextFieldMultiLineWrapper<T extends GuiTextFieldMultiLine>
 		return this.textField.isFocused();
 	}
 
+	@Override
 	public void setFocused(boolean isFocused)
 	{
 		this.textField.setFocused(isFocused);
@@ -52,9 +55,9 @@ public class TextFieldMultiLineWrapper<T extends GuiTextFieldMultiLine>
 	}
 
 	// Using the GuiContext here breaks the Hover Text from working
-	public void draw(GuiContext ctx, int mouseX, int mouseY)
+	public void draw(GuiContext ctx)
 	{
-		this.textField.extractWidgetRenderState(ctx.getGuiGraphics(), mouseX, mouseY, 0f);
+		this.textField.extractWidgetRenderState(ctx.getGuiGraphics());
 	}
 
 	public boolean onMouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount)
@@ -136,5 +139,12 @@ public class TextFieldMultiLineWrapper<T extends GuiTextFieldMultiLine>
 		}
 
 		return false;
+	}
+
+
+	@Override
+	public void render(GuiContext ctx, boolean selected)
+	{
+		this.textField.renderWrapper(ctx);
 	}
 }

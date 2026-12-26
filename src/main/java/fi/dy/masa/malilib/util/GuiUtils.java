@@ -2,6 +2,8 @@ package fi.dy.masa.malilib.util;
 
 import java.util.Locale;
 import javax.annotation.Nullable;
+
+import fi.dy.masa.malilib.gui.button.IButtonActionHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
@@ -9,10 +11,10 @@ import net.minecraft.world.phys.Vec3;
 import fi.dy.masa.malilib.gui.*;
 import fi.dy.masa.malilib.gui.button.ButtonBase;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
-import fi.dy.masa.malilib.gui.button.IButtonActionListener;
 import fi.dy.masa.malilib.gui.interfaces.ITextFieldListener;
 import fi.dy.masa.malilib.gui.wrappers.TextFieldType;
 import fi.dy.masa.malilib.interfaces.ICoordinateValueModifier;
+import fi.dy.masa.malilib.util.input.InputUtils;
 import fi.dy.masa.malilib.util.input.ScanCodes;
 import fi.dy.masa.malilib.util.position.PositionUtils.CoordinateType;
 import fi.dy.masa.malilib.util.position.Vec3d;
@@ -207,7 +209,7 @@ public class GuiUtils
         }
     }
 
-    public static class ButtonListenerCoordinateInput implements IButtonActionListener
+    public static class ButtonListenerCoordinateInput implements IButtonActionHandler
     {
         protected final ICoordinateValueModifier modifier;
         protected final CoordinateType type;
@@ -219,13 +221,22 @@ public class GuiUtils
         }
 
         @Override
-        public void actionPerformedWithButton(ButtonBase button, int mouseButton)
+        public boolean handleAction(ButtonBase button, int mouseButton)
         {
-            int amount = mouseButton == ScanCodes.OFFSET_MOUSE_RIGHT ? -1 : 1;
-            if (GuiBase.isShiftDown()) { amount *= 8; }
-            if (GuiBase.isAltDown())   { amount *= 4; }
+            if (!(mouseButton == ScanCodes.OFFSET_MOUSE_LEFT || mouseButton == ScanCodes.OFFSET_MOUSE_RIGHT)) { return false; }
 
-            this.modifier.modifyValue(this.type, amount);
+            int amount = mouseButton == ScanCodes.OFFSET_MOUSE_RIGHT ? -1 : 1;
+            if (InputUtils.isShiftDown()) { amount *= 8; }
+            if (InputUtils.isAltDown())   { amount *= 4; }
+
+            return this.modifier.modifyValue(this.type, amount);
+        }
+
+        @Override
+        public boolean handleScroll(ButtonBase button, double mouseX, double mouseY, double horizontalAmount, double verticalAmount)
+        {
+            int mouseButton = verticalAmount < 0 ? ScanCodes.OFFSET_MOUSE_RIGHT : ScanCodes.OFFSET_MOUSE_LEFT;
+            return this.handleAction(button, mouseButton);
         }
 
         public enum Type

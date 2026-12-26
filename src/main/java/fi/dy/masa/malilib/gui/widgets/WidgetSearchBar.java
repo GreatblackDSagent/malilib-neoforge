@@ -9,6 +9,7 @@ import fi.dy.masa.malilib.gui.LeftRight;
 import fi.dy.masa.malilib.gui.interfaces.IGuiIcon;
 import fi.dy.masa.malilib.render.GuiContext;
 import fi.dy.masa.malilib.util.input.ScanCodes;
+import net.minecraft.client.input.PreeditEvent;
 
 public class WidgetSearchBar extends WidgetBase
 {
@@ -29,7 +30,6 @@ public class WidgetSearchBar extends WidgetBase
         this.iconAlignment = iconAlignment;
         this.searchBox = new GuiTextFieldGeneric(tx, y, width - iw - 7 - Math.abs(searchBarOffsetX), height, this.textRenderer);
         this.searchBox.setValue("");
-//        this.searchBox.setZLevel(this.zLevel);
     }
 
     public String getFilter()
@@ -57,6 +57,16 @@ public class WidgetSearchBar extends WidgetBase
         }
     }
 
+    public void setSearchBoxFocused(boolean focused)
+    {
+        this.searchBox.setFocused(focused);
+    }
+
+    public boolean isSearchBoxFocused()
+    {
+        return this.searchBox.isFocusedWrapper();
+    }
+
     @Override
     protected boolean onMouseClickedImpl(MouseButtonEvent click, boolean doubleClick)
     {
@@ -75,7 +85,7 @@ public class WidgetSearchBar extends WidgetBase
     }
 
     @Override
-    protected boolean onKeyTypedImpl(KeyEvent input)
+    public boolean onKeyTyped(KeyEvent input)
     {
         if (this.searchOpen)
         {
@@ -120,14 +130,41 @@ public class WidgetSearchBar extends WidgetBase
     }
 
     @Override
-    public void render(GuiContext ctx, int mouseX, int mouseY, boolean selected)
+    protected boolean onPreeditUpdatedImpl(PreeditEvent event)
     {
-        super.render(ctx, mouseX, mouseY, selected);
-        this.iconSearch.render(ctx, false, this.iconSearch.isMouseOver(mouseX, mouseY));
+        return this.searchOpen && this.searchBox.isFocused() && this.searchBox.preeditUpdated(event);
+    }
+
+    @Override
+    public boolean onMouseDragged(MouseButtonEvent click, double dragXAmount, double dragYAmount)
+    {
+        if (this.isFocused() && this.searchOpen)
+        {
+            if (this.searchBox.mouseDragged(click, dragXAmount, dragYAmount))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    @Override
+    public void setFocused(boolean newFocus)
+	{
+        this.searchBox.setFocused(newFocus);
+        super.setFocused(newFocus);
+    }
+
+    @Override
+    public void render(GuiContext ctx, boolean selected)
+    {
+        super.render(ctx, selected);
+        this.iconSearch.render(ctx, false, this.iconSearch.isMouseOver(ctx.mouseX(), ctx.mouseY()));
 
         if (this.searchOpen)
         {
-            this.searchBox.extractRenderState(ctx.getGuiGraphics(), mouseX, mouseY, 0);
+            this.searchBox.extractRenderState(ctx.getGuiGraphics());
         }
     }
 }

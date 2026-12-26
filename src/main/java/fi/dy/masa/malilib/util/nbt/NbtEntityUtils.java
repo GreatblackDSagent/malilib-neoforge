@@ -25,14 +25,17 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.*;
 import net.minecraft.world.entity.animal.axolotl.Axolotl;
+import net.minecraft.world.entity.animal.chicken.ChickenSoundVariant;
 import net.minecraft.world.entity.animal.chicken.ChickenVariant;
 import net.minecraft.world.entity.animal.chicken.ChickenVariants;
+import net.minecraft.world.entity.animal.cow.CowSoundVariant;
 import net.minecraft.world.entity.animal.cow.CowVariant;
 import net.minecraft.world.entity.animal.cow.CowVariants;
 import net.minecraft.world.entity.animal.cow.MushroomCow;
 import net.minecraft.world.entity.animal.equine.Llama;
 import net.minecraft.world.entity.animal.equine.Markings;
 import net.minecraft.world.entity.animal.equine.Variant;
+import net.minecraft.world.entity.animal.feline.CatSoundVariant;
 import net.minecraft.world.entity.animal.feline.CatVariant;
 import net.minecraft.world.entity.animal.feline.CatVariants;
 import net.minecraft.world.entity.animal.fish.Salmon;
@@ -44,12 +47,14 @@ import net.minecraft.world.entity.animal.nautilus.ZombieNautilusVariant;
 import net.minecraft.world.entity.animal.nautilus.ZombieNautilusVariants;
 import net.minecraft.world.entity.animal.panda.Panda;
 import net.minecraft.world.entity.animal.parrot.Parrot;
+import net.minecraft.world.entity.animal.pig.PigSoundVariant;
 import net.minecraft.world.entity.animal.pig.PigVariant;
 import net.minecraft.world.entity.animal.pig.PigVariants;
 import net.minecraft.world.entity.animal.rabbit.Rabbit;
 import net.minecraft.world.entity.animal.wolf.WolfSoundVariant;
 import net.minecraft.world.entity.animal.wolf.WolfVariant;
 import net.minecraft.world.entity.animal.wolf.WolfVariants;
+import net.minecraft.world.entity.boss.enderdragon.phases.EnderDragonPhase;
 import net.minecraft.world.entity.decoration.painting.PaintingVariant;
 import net.minecraft.world.entity.npc.villager.VillagerData;
 import net.minecraft.world.food.FoodData;
@@ -571,6 +576,16 @@ public class NbtEntityUtils
         return Pair.of(breedingAge, forcedAge);
     }
 
+    public static boolean isAgeLockedFromNbt(@Nonnull CompoundTag nbt)
+    {
+        if (nbt.contains(NbtKeys.AGE_LOCKED))
+        {
+            return nbt.getBooleanOr(NbtKeys.AGE_LOCKED, false);
+        }
+
+        return false;
+    }
+
     /**
      * Get the Merchant Trade Offer's Object from NBT
      *
@@ -642,12 +657,35 @@ public class NbtEntityUtils
         {
             drowning = nbt.getIntOr(NbtKeys.DROWNED_CONVERSION, -1);
         }
-        if (nbt.contains(NbtKeys.IN_WATER))
+        if (nbt.contains(NbtKeys.IN_WATER_TIME))
         {
-            inWater = nbt.getIntOr(NbtKeys.IN_WATER, -1);
+            inWater = nbt.getIntOr(NbtKeys.IN_WATER_TIME, -1);
         }
 
         return Pair.of(drowning, inWater);
+    }
+
+    /**
+     * Get Frostbite conversion timer from a Zombie being in Powdered Snow
+     *
+     * @param nbt ()
+     * @return ()
+     */
+    public static Pair<Integer, Integer> getFrostbiteConversionTimerFromNbt(@Nonnull CompoundTag nbt)
+    {
+        int freezing = -1;
+        int inSnow = -1;
+
+        if (nbt.contains(NbtKeys.FROSTBITE_CONVERSION))
+        {
+            freezing = nbt.getIntOr(NbtKeys.FROSTBITE_CONVERSION, -1);
+        }
+        if (nbt.contains(NbtKeys.FREEZING_TIME))
+        {
+            inSnow = nbt.getIntOr(NbtKeys.FREEZING_TIME, -1);
+        }
+
+        return Pair.of(freezing, inSnow);
     }
 
     /**
@@ -656,14 +694,21 @@ public class NbtEntityUtils
      * @param nbt ()
      * @return ()
      */
-    public static int getStrayConversionTimeFromNbt(@Nonnull CompoundTag nbt)
+    public static Pair<Integer, Integer> getStrayConversionTimeFromNbt(@Nonnull CompoundTag nbt)
     {
+        int freezing = -1;
+        int inSnow = -1;
+
         if (nbt.contains(NbtKeys.STRAY_CONVERSION))
         {
-            return nbt.getIntOr(NbtKeys.STRAY_CONVERSION, -1);
+            freezing = nbt.getIntOr(NbtKeys.STRAY_CONVERSION, -1);
+        }
+        if (nbt.contains(NbtKeys.FREEZING_TIME))
+        {
+            inSnow = nbt.getIntOr(NbtKeys.FREEZING_TIME, -1);
         }
 
-        return -1;
+        return Pair.of(freezing, inSnow);
     }
 
     /**
@@ -810,6 +855,33 @@ public class NbtEntityUtils
     }
 
     /**
+     * Get a Cat's Sound Type Variant from NBT.
+     *
+     * @param nbt ()
+     * @return ()
+     */
+    public static @Nullable ResourceKey<@NotNull CatSoundVariant> getCatSoundTypeFromNbt(@Nonnull CompoundTag nbt, @Nonnull RegistryAccess registry)
+    {
+        if (nbt.contains(NbtKeys.SOUND_VARIANT))
+        {
+            try
+            {
+                Holder.Reference<@NotNull CatSoundVariant> soundVariant = registry.lookupOrThrow(Registries.CAT_SOUND_VARIANT).get(Objects.requireNonNull(Identifier.tryParse(nbt.getStringOr(NbtKeys.SOUND_VARIANT, "")))).orElse(null);
+
+                if (soundVariant != null)
+                {
+                    return soundVariant.key();
+                }
+            }
+            catch (Exception ignored)
+            {
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Get a Chicken's Variant from NBT.
      *
      * @param nbt      ()
@@ -832,6 +904,33 @@ public class NbtEntityUtils
     }
 
     /**
+     * Get a Chicken's Sound Type Variant from NBT.
+     *
+     * @param nbt ()
+     * @return ()
+     */
+    public static @Nullable ResourceKey<@NotNull ChickenSoundVariant> getChickenSoundTypeFromNbt(@Nonnull CompoundTag nbt, @Nonnull RegistryAccess registry)
+    {
+        if (nbt.contains(NbtKeys.SOUND_VARIANT))
+        {
+            try
+            {
+                Holder.Reference<@NotNull ChickenSoundVariant> soundVariant = registry.lookupOrThrow(Registries.CHICKEN_SOUND_VARIANT).get(Objects.requireNonNull(Identifier.tryParse(nbt.getStringOr(NbtKeys.SOUND_VARIANT, "")))).orElse(null);
+
+                if (soundVariant != null)
+                {
+                    return soundVariant.key();
+                }
+            }
+            catch (Exception ignored)
+            {
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Get a Cow's Variant from NBT.
      *
      * @param nbt      ()
@@ -848,6 +947,33 @@ public class NbtEntityUtils
                     .resultOrPartial();
 
             return variant.map(entry -> entry.unwrapKey().orElseThrow()).orElse(CowVariants.DEFAULT);
+        }
+
+        return null;
+    }
+
+    /**
+     * Get a Cow's Sound Type Variant from NBT.
+     *
+     * @param nbt ()
+     * @return ()
+     */
+    public static @Nullable ResourceKey<@NotNull CowSoundVariant> getCowSoundTypeFromNbt(@Nonnull CompoundTag nbt, @Nonnull RegistryAccess registry)
+    {
+        if (nbt.contains(NbtKeys.SOUND_VARIANT))
+        {
+            try
+            {
+                Holder.Reference<@NotNull CowSoundVariant> soundVariant = registry.lookupOrThrow(Registries.COW_SOUND_VARIANT).get(Objects.requireNonNull(Identifier.tryParse(nbt.getStringOr(NbtKeys.SOUND_VARIANT, "")))).orElse(null);
+
+                if (soundVariant != null)
+                {
+                    return soundVariant.key();
+                }
+            }
+            catch (Exception ignored)
+            {
+            }
         }
 
         return null;
@@ -1138,6 +1264,33 @@ public class NbtEntityUtils
     }
 
     /**
+     * Get a Pig's Sound Type Variant from NBT.
+     *
+     * @param nbt ()
+     * @return ()
+     */
+    public static @Nullable ResourceKey<@NotNull PigSoundVariant> getPigSoundTypeFromNbt(@Nonnull CompoundTag nbt, @Nonnull RegistryAccess registry)
+    {
+        if (nbt.contains(NbtKeys.SOUND_VARIANT))
+        {
+            try
+            {
+                Holder.Reference<@NotNull PigSoundVariant> soundVariant = registry.lookupOrThrow(Registries.PIG_SOUND_VARIANT).get(Objects.requireNonNull(Identifier.tryParse(nbt.getStringOr(NbtKeys.SOUND_VARIANT, "")))).orElse(null);
+
+                if (soundVariant != null)
+                {
+                    return soundVariant.key();
+                }
+            }
+            catch (Exception ignored)
+            {
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Get a Fox's Variant type from NBT.
      *
      * @param nbt ()
@@ -1313,5 +1466,15 @@ public class NbtEntityUtils
         }
 
         return Pair.of(level, age);
+    }
+
+    public static EnderDragonPhase<?> getDragonPhaseFromNbt(@Nonnull CompoundTag nbt)
+    {
+        if (nbt.contains(NbtKeys.DRAGON_PHASE))
+        {
+            return EnderDragonPhase.getById(nbt.getIntOr(NbtKeys.DRAGON_PHASE, -1));
+        }
+
+        return null;
     }
 }

@@ -1,13 +1,11 @@
 package fi.dy.masa.malilib.util;
 
-import java.util.Iterator;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import com.google.common.collect.ImmutableList;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import org.apache.commons.lang3.math.Fraction;
 import org.apache.commons.lang3.tuple.Pair;
@@ -19,23 +17,24 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.commands.arguments.item.ItemInput;
 import net.minecraft.commands.arguments.item.ItemParser;
 import net.minecraft.core.*;
-import net.minecraft.core.component.DataComponentMap;
-import net.minecraft.core.component.DataComponentType;
-import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.component.*;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.tags.BlockItemTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.*;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.*;
-import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.*;
 import net.minecraft.world.item.component.BundleContents;
 import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.component.TypedEntityData;
 import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
@@ -43,9 +42,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.ShulkerBoxBlock;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.ChestType;
 
@@ -55,7 +52,9 @@ import fi.dy.masa.malilib.compat.carpet.CarpetCompat;
 import fi.dy.masa.malilib.mixin.entity.IMixinPlayerEntity;
 import fi.dy.masa.malilib.mixin.menu.*;
 import fi.dy.masa.malilib.render.InventoryOverlay;
+import fi.dy.masa.malilib.render.InventoryOverlaySlot;
 import fi.dy.masa.malilib.render.InventoryOverlayType;
+import fi.dy.masa.malilib.util.data.Color4f;
 import fi.dy.masa.malilib.util.data.Constants;
 import fi.dy.masa.malilib.util.data.DataEntityUtils;
 import fi.dy.masa.malilib.util.data.ItemType;
@@ -425,13 +424,13 @@ public class InventoryUtils
 					inv = new CompoundContainer(invRight, invLeft);
 				}
 			}
-            else if (state.getBlock() instanceof ChestBlock && te instanceof ChestBlockEntity)
+            else if (state.hasProperty(ChestBlock.TYPE) && state.hasProperty(ChestBlock.FACING))
             {
                 ChestType type = state.getValue(ChestBlock.TYPE);
 
                 if (type != ChestType.SINGLE)
                 {
-                    BlockPos posAdj = pos.relative(ChestBlock.getConnectedDirection(state));
+                    BlockPos posAdj = ChestBlock.getConnectedBlockPos(pos, state).immutable();
                     boolean isLoadedAdj = world.hasChunkAt(posAdj);
 
                     if (isLoadedAdj)
@@ -459,6 +458,38 @@ public class InventoryUtils
         return null;
     }
 
+    @SuppressWarnings("deprecation")
+    public static @Nullable Pair<BlockPos, BlockState> getAdjacentPosition(Level world, BlockPos pos)
+    {
+        boolean isLoaded = world.hasChunkAt(pos);
+        if (!isLoaded) { return null; }
+        BlockState state = world.getBlockState(pos);
+        Pair<BlockPos, BlockState> barrelAdj = getCarpetTISLargeBarrel(world, pos, state);
+
+        if (barrelAdj != null)
+        {
+            return barrelAdj;
+        }
+        else if (state.hasProperty(ChestBlock.TYPE) && state.hasProperty(ChestBlock.FACING))
+        {
+            ChestType type = state.getValue(ChestBlock.TYPE);
+
+            if (type != ChestType.SINGLE)
+            {
+                BlockPos posAdj = ChestBlock.getConnectedBlockPos(pos, state).immutable();
+                boolean isLoadedAdj = world.hasChunkAt(posAdj);
+
+                if (isLoadedAdj)
+                {
+                    BlockState stateAdj = world.getBlockState(posAdj);
+                    return Pair.of(posAdj, stateAdj);
+                }
+            }
+        }
+
+        return null;
+    }
+
 	/**
 	 * Attempt to support the Carpet-TIS Large Barrel.
 	 * @param world -
@@ -474,10 +505,10 @@ public class InventoryUtils
 		if (MaLiLibConfigs.Generic.ENABLE_LARGE_BARREL_PREVIEW.getBooleanValue() ||
 			(CarpetCompat.isCarpetTisLoaded && checkCarpetTisLargeBarrelRule()))
 		{
-			if (state.getBlock() instanceof BarrelBlock)
+			if (state.getBlock() instanceof BarrelBlock && state.hasProperty(BarrelBlock.FACING))
 			{
 				Direction facing = state.getValue(BarrelBlock.FACING);
-				BlockPos posAdj = pos.relative(facing.getOpposite());
+				BlockPos posAdj = pos.relative(facing.getOpposite()).immutable();
 
 				if (world.hasChunkAt(posAdj))
 				{
@@ -661,8 +692,12 @@ public class InventoryUtils
 		{
 			return true;
 		}
-		else return data.contains(NbtKeys.RECORD, Constants.NBT.TAG_COMPOUND);
-	}
+		else if (data.contains(NbtKeys.RECORD, Constants.NBT.TAG_COMPOUND))
+        {
+            return true;
+        }
+        else return data.containsList(NbtKeys.BEES, Constants.NBT.TAG_COMPOUND);
+    }
 
 	/**
      * Returns the list of items currently stored in the given NBT Items[] interface.
@@ -777,7 +812,7 @@ public class InventoryUtils
             // item (DecoratedPot, ItemEntity)
             ItemStack entry = fromNbtOrEmpty(registry, nbt.get(NbtKeys.ITEM));
             NonNullList<ItemStack> items = NonNullList.withSize(1, ItemStack.EMPTY);
-            items.addFirst(entry);
+            items.set(0, entry);
 
             return items;
         }
@@ -786,7 +821,7 @@ public class InventoryUtils
             // Item (ItemFrame)
             ItemStack entry = fromNbtOrEmpty(registry, nbt.get(NbtKeys.ITEM_2));
             NonNullList<ItemStack> items = NonNullList.withSize(1, ItemStack.EMPTY);
-            items.addFirst(entry);
+            items.set(0, entry);
 
             return items;
         }
@@ -795,7 +830,7 @@ public class InventoryUtils
             // Book (Lectern)
             ItemStack entry = fromNbtOrEmpty(registry, nbt.get(NbtKeys.BOOK));
             NonNullList<ItemStack> items = NonNullList.withSize(1, ItemStack.EMPTY);
-            items.addFirst(entry);
+            items.set(0, entry);
 
             return items;
         }
@@ -804,7 +839,7 @@ public class InventoryUtils
             // RecordItem (Jukebox)
             ItemStack entry = fromNbtOrEmpty(registry, nbt.get(NbtKeys.RECORD));
             NonNullList<ItemStack> items = NonNullList.withSize(1, ItemStack.EMPTY);
-            items.addFirst(entry);
+            items.set(0, entry);
 
             return items;
         }
@@ -922,7 +957,7 @@ public class InventoryUtils
 			// item (DecoratedPot, ItemEntity)
 			ItemStack entry = fromDataOrEmpty(registry, data.getCompound(NbtKeys.ITEM));
 			NonNullList<ItemStack> items = NonNullList.withSize(1, ItemStack.EMPTY);
-			items.addFirst(entry);
+			items.set(0, entry);
 
 			return items;
 		}
@@ -931,7 +966,7 @@ public class InventoryUtils
 			// Item (ItemFrame)
 			ItemStack entry = fromDataOrEmpty(registry, data.getCompound(NbtKeys.ITEM_2));
 			NonNullList<ItemStack> items = NonNullList.withSize(1, ItemStack.EMPTY);
-			items.addFirst(entry);
+            items.set(0, entry);
 
 			return items;
 		}
@@ -940,7 +975,7 @@ public class InventoryUtils
 			// Book (Lectern)
 			ItemStack entry = fromDataOrEmpty(registry, data.getCompound(NbtKeys.BOOK));
 			NonNullList<ItemStack> items = NonNullList.withSize(1, ItemStack.EMPTY);
-			items.addFirst(entry);
+            items.set(0, entry);
 
 			return items;
 		}
@@ -949,10 +984,20 @@ public class InventoryUtils
 			// RecordItem (Jukebox)
 			ItemStack entry = fromDataOrEmpty(registry, data.getCompound(NbtKeys.RECORD));
 			NonNullList<ItemStack> items = NonNullList.withSize(1, ItemStack.EMPTY);
-			items.addFirst(entry);
+            items.set(0, entry);
 
 			return items;
 		}
+        else if (data.containsList(NbtKeys.BEES, Constants.NBT.TAG_COMPOUND))
+        {
+            // Beehives (Bee Spawn Eggs)
+            NonNullList<ItemStack> items = getEntityStacksFromData(data, registry);
+
+            if (!items.stream().allMatch(ItemStack::isEmpty))
+            {
+                return items;
+            }
+        }
 
 		return NonNullList.create();
 	}
@@ -1260,6 +1305,16 @@ public class InventoryUtils
 
 			return inv;
 		}
+        else if (data.containsList(NbtKeys.BEES, Constants.NBT.TAG_COMPOUND))
+        {
+            // Beehives (Bee Spawn Eggs)
+            NonNullList<ItemStack> items = getEntityStacksFromData(data, registry);
+
+            if (!items.stream().allMatch(ItemStack::isEmpty))
+            {
+                return getAsInventory(items);
+            }
+        }
 
 		return null;
 	}
@@ -1576,6 +1631,20 @@ public class InventoryUtils
             else
             {
                 slotCount = Math.min(slotCount, 256);
+            }
+
+            // Fix slotCount for obvious items
+            if ((stackIn.is(ItemTags.SHULKER_BOXES) ||
+                stackIn.is(Items.CHEST) || stackIn.is(Items.TRAPPED_CHEST) ||
+                stackIn.is(BlockItemTags.COPPER_CHESTS.item()) ||
+                stackIn.is(Items.BARREL)) &&
+                slotCount < NbtInventory.DEFAULT_SIZE)
+            {
+                slotCount = NbtInventory.DEFAULT_SIZE;
+            }
+            else if (stackIn.is(Items.CRAFTER) && slotCount < CrafterBlockEntity.CONTAINER_SIZE)
+            {
+                slotCount = CrafterBlockEntity.CONTAINER_SIZE;
             }
 
             NonNullList<ItemStack> items = NonNullList.createWithCapacity(slotCount);
@@ -2340,22 +2409,284 @@ public class InventoryUtils
 
 		for (int i = 0; i < containerSize; i++)
 		{
-			Slot slot = slots.get(i);
-
-			if (slot.getContainerSlot() == slot.index ||
-				slot.getContainerSlot() > containerSize)
+			// Don't crash if the slots *happen* to be smaller than containerSize
+			if (slots.size() > i)
 			{
-				if (slot.hasItem() && !slot.isFake())
+				Slot slot = slots.get(i);
+
+				if (slot.getContainerSlot() == slot.index ||
+					slot.getContainerSlot() > containerSize)
 				{
-					list.set(i, slot.getItem().copy());
+					if (slot.hasItem() && !slot.isFake())
+					{
+						list.set(i, slot.getItem().copy());
+					}
+					else
+					{
+						list.set(i, ItemStack.EMPTY);
+					}
 				}
-				else
-				{
-					list.set(i, ItemStack.EMPTY);
-				}
+			}
+			else
+			{
+				list.set(i, ItemStack.EMPTY);
 			}
 		}
 
 		return list;
 	}
+
+	public static ImmutableList<InventoryOverlaySlot> getSlotsFromContainer(@Nonnull Container inv)
+	{
+		return getSlotsFromContainer(inv, Set.of(), Set.of(), Color4f.ZERO, false, null, Set.of(), Color4f.ZERO, false, null);
+	}
+
+	public static ImmutableList<InventoryOverlaySlot> getSlotsFromContainer(@Nonnull Container inv, @Nonnull Set<Integer> disabledSlots)
+	{
+		return getSlotsFromContainer(inv, disabledSlots, Set.of(), Color4f.ZERO, false, null, Set.of(), Color4f.ZERO, false, null);
+	}
+
+	public static ImmutableList<InventoryOverlaySlot> getSlotsFromContainer(@Nonnull Container inv,
+	                                                                        @Nonnull Set<Integer> bgSlots, Color4f bgColor)
+	{
+		return getSlotsFromContainer(inv, Set.of(), bgSlots, bgColor, false, null, Set.of(), Color4f.ZERO, false, null);
+	}
+
+	public static ImmutableList<InventoryOverlaySlot> getSlotsFromContainer(@Nonnull Container inv,
+	                                                                        @Nonnull Set<Integer> fgSlots, Color4f fgColor, boolean fgBorder)
+	{
+		return getSlotsFromContainer(inv, Set.of(), Set.of(), Color4f.ZERO, false, null, fgSlots, fgColor, fgBorder, null);
+	}
+
+	public static ImmutableList<InventoryOverlaySlot> getSlotsFromContainer(@Nonnull Container inv, @Nonnull Set<Integer> disabledSlots,
+	                                                                        @Nonnull Set<Integer> bgSlots, Color4f bgColor)
+	{
+		return getSlotsFromContainer(inv, disabledSlots, bgSlots, bgColor, false, null, Set.of(), Color4f.ZERO, false, null);
+	}
+
+	/**
+	 * Build a List of InventoryOverlaySlot's with locked slots, or Highlight Colors
+	 * @param inv The Container
+	 * @param disabledSlots Any Locked Slots
+	 * @param bgSlots Any Slots that needs a Background Highlight
+	 * @param bgColor The Color to use for the Background Highlight
+	 * @param bgBorder Display a colored Border
+	 * @param bgBorderColor Optional Border color
+	 * @param fgSlots Any Slots that needs a Foreground Highlight
+	 * @param fgColor The Color to use for the Foreground Highlight
+	 * @param fgBorder Display a colored Border
+	 * @param fgBorderColor Optional Border color
+	 * @return -
+	 */
+	public static ImmutableList<InventoryOverlaySlot> getSlotsFromContainer(@Nonnull Container inv, @Nonnull Set<Integer> disabledSlots,
+	                                                                        @Nonnull Set<Integer> bgSlots, Color4f bgColor, boolean bgBorder, @Nullable Color4f bgBorderColor,
+	                                                                        @Nonnull Set<Integer> fgSlots, Color4f fgColor, boolean fgBorder, @Nullable Color4f fgBorderColor)
+	{
+		ImmutableList.Builder<InventoryOverlaySlot> builder = ImmutableList.builder();
+
+		for (int i = 0; i < inv.getContainerSize(); i++)
+		{
+			InventoryOverlaySlot result;
+			ItemStack stack = inv.getItem(i);
+
+			if (disabledSlots.contains(i))
+			{
+				result = InventoryOverlaySlot.LOCKED;
+			}
+			else if (stack.isEmpty())
+			{
+				result = InventoryOverlaySlot.EMPTY;
+			}
+			else
+			{
+				result = InventoryOverlaySlot.item(stack.copy());
+			}
+
+			if (bgSlots.contains(i))
+			{
+				if (bgBorder)
+				{
+					result = result.withBorderedBackground(bgColor, bgBorderColor);
+				}
+				else
+				{
+					result = result.withBackground(bgColor);
+				}
+			}
+
+			if (fgSlots.contains(i))
+			{
+				if (fgBorder)
+				{
+					result = result.withBorderedForeground(fgColor, fgBorderColor);
+				}
+				else
+				{
+					result = result.withForeground(fgColor);
+				}
+			}
+
+			builder.add(result);
+		}
+
+		return builder.build();
+	}
+
+	public static ImmutableList<InventoryOverlaySlot> getSlotsFromInventory(@Nonnull NonNullList<ItemStack> inv)
+	{
+		return getSlotsFromInventory(inv, Set.of(), Set.of(), Color4f.ZERO, false, null, Set.of(), Color4f.ZERO, false, null);
+	}
+
+	public static ImmutableList<InventoryOverlaySlot> getSlotsFromInventory(@Nonnull NonNullList<ItemStack> inv, @Nonnull Set<Integer> disabledSlots)
+	{
+		return getSlotsFromInventory(inv, disabledSlots, Set.of(), Color4f.ZERO, false, null, Set.of(), Color4f.ZERO, false, null);
+	}
+
+	public static ImmutableList<InventoryOverlaySlot> getSlotsFromInventory(@Nonnull NonNullList<ItemStack> inv,
+	                                                                        @Nonnull Set<Integer> fgSlots, @Nonnull Color4f fgColor, boolean fgBorder)
+	{
+		return getSlotsFromInventory(inv, Set.of(), Set.of(), Color4f.ZERO, false, null, fgSlots, fgColor, fgBorder, null);
+	}
+
+	public static ImmutableList<InventoryOverlaySlot> getSlotsFromInventory(@Nonnull NonNullList<ItemStack> inv, @Nonnull Set<Integer> disabledSlots,
+	                                                                        @Nonnull Set<Integer> bgSlots, @Nonnull Color4f bgColor)
+	{
+		return getSlotsFromInventory(inv, disabledSlots, bgSlots, bgColor, false, null, Set.of(), Color4f.ZERO, false, null);
+	}
+
+	/**
+	 * Build a List of InventoryOverlaySlot's with locked slots, or Highlight Colors
+	 * @param inv The Inventory
+	 * @param disabledSlots Any Locked Slots
+	 * @param bgSlots Any Slots that needs a Background Highlight
+	 * @param bgColor The Color to use for the Background Highlight
+	 * @param bgBorder Display a colored Border
+	 * @param bgBorderColor Optional Border color
+	 * @param fgSlots Any Slots that needs a Foreground Highlight
+	 * @param fgColor The Color to use for the Foreground Highlight
+	 * @param fgBorder Display a colored Border
+	 * @param fgBorderColor Optional Border color
+	 * @return -
+	 */
+	public static ImmutableList<InventoryOverlaySlot> getSlotsFromInventory(@Nonnull NonNullList<ItemStack> inv, @Nonnull Set<Integer> disabledSlots,
+	                                                                        @Nonnull Set<Integer> bgSlots, Color4f bgColor, boolean bgBorder, @Nullable Color4f bgBorderColor,
+	                                                                        @Nonnull Set<Integer> fgSlots, Color4f fgColor, boolean fgBorder, @Nullable Color4f fgBorderColor)
+	{
+		ImmutableList.Builder<InventoryOverlaySlot> builder = ImmutableList.builder();
+
+		for (int i = 0; i < inv.size(); i++)
+		{
+			InventoryOverlaySlot result;
+			ItemStack stack = inv.get(i);
+
+			if (disabledSlots.contains(i))
+			{
+				result = InventoryOverlaySlot.LOCKED;
+			}
+			else if (stack.isEmpty())
+			{
+				result = InventoryOverlaySlot.EMPTY;
+			}
+			else
+			{
+				result = InventoryOverlaySlot.item(stack.copy());
+			}
+
+			if (bgSlots.contains(i))
+			{
+				if (bgBorder)
+				{
+					result = result.withBorderedBackground(bgColor, bgBorderColor);
+				}
+				else
+				{
+					result = result.withBackground(bgColor);
+				}
+			}
+
+			if (fgSlots.contains(i))
+			{
+				if (fgBorder)
+				{
+					result = result.withBorderedForeground(fgColor, fgBorderColor);
+				}
+				else
+				{
+					result = result.withForeground(fgColor);
+				}
+			}
+
+			builder.add(result);
+		}
+
+		return builder.build();
+	}
+
+    public static NonNullList<ItemStack> getEntityStacksFromData(@Nonnull CompoundData data, @Nonnull RegistryAccess registry)
+    {
+        // Beehive
+        if (data.containsList(NbtKeys.BEES, Constants.NBT.TAG_COMPOUND))
+        {
+            NonNullList<ItemStack> stacks = NonNullList.withSize(6, ItemStack.EMPTY);
+            Optional<List<BeehiveBlockEntity.Occupant>> beeOpt = data.getCodec(NbtKeys.BEES, BeehiveBlockEntity.Occupant.LIST_CODEC);
+            List<BeehiveBlockEntity.Occupant> bees = new ArrayList<>();
+            int count = 0;
+
+            beeOpt.ifPresent(bees::addAll);
+
+            for (BeehiveBlockEntity.Occupant bee : bees)
+            {
+                Optional<Holder<Item>> eggOpt = SpawnEggItem.byId(bee.entityData().type());
+
+                if (eggOpt.isPresent())
+                {
+                    DataComponentPatch.Builder builder = DataComponentPatch.builder();
+                    CompoundData tags = DataConverterNbt.fromVanillaCompound(bee.entityData().copyTagWithoutId());
+                    Component name = DataEntityUtils.getCustomName(tags, registry);
+                    PatchedDataComponentMap comp = new PatchedDataComponentMap(eggOpt.get().components());
+                    List<Component> lore = new ArrayList<>();
+
+                    boolean ageLocked = DataEntityUtils.isAgeLocked(tags);
+                    int age = DataEntityUtils.getAge(tags).getLeft();
+                    int hiveTicks = bee.ticksInHive();
+
+                    if (name != null)
+                    {
+                        builder.set(DataComponents.CUSTOM_NAME, name);
+                    }
+
+                    if (age + hiveTicks < 0)
+                    {
+                        lore.add(StringUtils.translateAsText("malilib.gui.tooltip.lore.is_baby"));
+                    }
+
+                    if (ageLocked)
+                    {
+                        lore.add(StringUtils.translateAsText("malilib.gui.tooltip.lore.is_age_locked"));
+                    }
+
+                    if (!lore.isEmpty())
+                    {
+                        builder.set(DataComponents.LORE, new ItemLore(lore));
+                    }
+
+                    builder.set(DataComponents.ENTITY_DATA, bee.entityData());
+                    comp.applyPatch(builder.build());
+                    stacks.set(count, new ItemStack(eggOpt.get(), 1, comp));
+                    count++;
+                }
+            }
+
+            return stacks;
+        }
+
+        return NonNullList.create();
+    }
+
+    @Nullable
+    public static ItemStack entityToStackOrNull(Entity entity)
+    {
+        if (entity == null) { return null; }
+        return entity.getPickResult();
+    }
 }

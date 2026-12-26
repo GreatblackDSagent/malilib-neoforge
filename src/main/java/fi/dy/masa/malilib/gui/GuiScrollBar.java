@@ -1,11 +1,12 @@
 package fi.dy.masa.malilib.gui;
 
 import javax.annotation.Nullable;
+
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.Mth;
+
 import fi.dy.masa.malilib.gui.interfaces.IGuiIcon;
 import fi.dy.masa.malilib.render.GuiContext;
-import fi.dy.masa.malilib.render.RenderUtils;
+import fi.dy.masa.malilib.util.MathUtils;
 
 public class GuiScrollBar
 {
@@ -44,7 +45,7 @@ public class GuiScrollBar
 
     public void setValue(int value)
     {
-        this.currentValue = Mth.clamp(value, 0, this.maxValue);
+        this.currentValue = MathUtils.clamp(value, 0, this.maxValue);
     }
 
     public void offsetValue(int offset)
@@ -73,11 +74,11 @@ public class GuiScrollBar
         this.dragging = isDragging;
     }
 
-    public void render(GuiContext ctx, int mouseX, int mouseY, float partialTicks, int xPosition, int yPosition, int width, int height, int totalHeight)
+    public void render(GuiContext ctx, int xPosition, int yPosition, int width, int height, int totalHeight)
     {
         if (this.renderScrollbarBackground)
         {
-            RenderUtils.drawRect(ctx, xPosition, yPosition, width, height, this.backgroundColor);
+            ctx.drawRect(xPosition, yPosition, width, height, this.backgroundColor);
         }
 
         if (totalHeight > 0)
@@ -95,16 +96,16 @@ public class GuiScrollBar
                 int w = this.barTexture.getWidth();
                 int h = this.barTexture.getHeight();
 
-                RenderUtils.drawTexturedRect(ctx, this.barTexture.getTexture(), xPosition + 1, barPosition                , u, v        , w, barHeight - 2);
-                RenderUtils.drawTexturedRect(ctx, this.barTexture.getTexture(), xPosition + 1, barPosition + barHeight - 2, u, v + h - 2, w, 2);
+                ctx.drawTexturedRect(this.barTexture.getTexture(), xPosition + 1, barPosition                , u, v        , w, barHeight - 2);
+                ctx.drawTexturedRect(this.barTexture.getTexture(), xPosition + 1, barPosition + barHeight - 2, u, v + h - 2, w, 2);
             }
             else
             {
-                RenderUtils.drawRect(ctx, xPosition + 1, barPosition, width - 2, barHeight, this.foregroundColor);
+                ctx.drawRect(xPosition + 1, barPosition, width - 2, barHeight, this.foregroundColor);
             }
 
-            this.mouseOver = mouseX > xPosition && mouseX < xPosition + width && mouseY > barPosition && mouseY < barPosition + barHeight;
-            this.handleDrag(mouseY, barTravel);
+            this.mouseOver = ctx.mouseX() > xPosition && ctx.mouseX() < xPosition + width && ctx.mouseY() > barPosition && ctx.mouseY() < barPosition + barHeight;
+            this.handleDrag(ctx.mouseY(), barTravel);
         }
     }
 

@@ -6,15 +6,16 @@ import java.util.Optional;
 import java.util.Set;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import com.google.common.collect.ImmutableList;
 import org.apache.commons.lang3.tuple.Pair;
 import org.jetbrains.annotations.NotNull;
 
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponents;
@@ -22,7 +23,6 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.CommonColors;
-import net.minecraft.util.Mth;
 import net.minecraft.world.CompoundContainer;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
@@ -35,6 +35,7 @@ import net.minecraft.world.entity.animal.equine.Llama;
 import net.minecraft.world.entity.animal.golem.CopperGolem;
 import net.minecraft.world.entity.animal.nautilus.AbstractNautilus;
 import net.minecraft.world.entity.animal.wolf.Wolf;
+import net.minecraft.world.entity.monster.illager.Pillager;
 import net.minecraft.world.entity.monster.piglin.Piglin;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.vehicle.boat.AbstractChestBoat;
@@ -54,6 +55,7 @@ import fi.dy.masa.malilib.gui.GuiBase;
 import fi.dy.masa.malilib.mixin.item.IMixinContainerComponent;
 import fi.dy.masa.malilib.util.MathUtils;
 import fi.dy.masa.malilib.util.WorldUtils;
+import fi.dy.masa.malilib.util.data.Color4f;
 import fi.dy.masa.malilib.util.data.Constants;
 import fi.dy.masa.malilib.util.data.DataBlockUtils;
 import fi.dy.masa.malilib.util.data.DataEntityUtils;
@@ -140,22 +142,22 @@ public class InventoryOverlay
 			Pair<GpuTextureView, GpuSampler> pair = ctx.bindTexture(TEXTURE_FURNACE);
 			if (pair == null) return;
 
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x     , y     ,   0,   0,   4,  64, color); // left (top)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x +  4, y     ,  84,   0,  92,   4, color); // top (right)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x     , y + 64,   0, 162,  92,   4, color); // bottom (left)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x + 92, y +  4, 172, 102,   4,  64, color); // right (bottom)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x +  4, y +  4,  52,  13,  88,  60, color); // middle
+			ctx.drawTexturedRectBatched(pair, x     , y     ,   0,   0,   4,  64, color); // left (top)
+			ctx.drawTexturedRectBatched(pair, x +  4, y     ,  84,   0,  92,   4, color); // top (right)
+			ctx.drawTexturedRectBatched(pair, x     , y + 64,   0, 162,  92,   4, color); // bottom (left)
+			ctx.drawTexturedRectBatched(pair, x + 92, y +  4, 172, 102,   4,  64, color); // right (bottom)
+			ctx.drawTexturedRectBatched(pair, x +  4, y +  4,  52,  13,  88,  60, color); // middle
 		}
 		else if (type == InventoryOverlayType.BREWING_STAND)
 		{
 			Pair<GpuTextureView, GpuSampler> pair = ctx.bindTexture(TEXTURE_BREWING_STAND);
 			if (pair == null) return;
 
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x      , y     ,   0,   0,   4,  68, color); // left (top)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x +   4, y     ,  63,   0, 113,   4, color); // top (right)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x      , y + 68,   0, 162, 113,   4, color); // bottom (left)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x + 113, y +  4, 172,  98,   4,  68, color); // right (bottom)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x +   4, y +  4,  13,  13, 109,  64, color); // middle
+			ctx.drawTexturedRectBatched(pair, x      , y     ,   0,   0,   4,  68, color); // left (top)
+			ctx.drawTexturedRectBatched(pair, x +   4, y     ,  63,   0, 113,   4, color); // top (right)
+			ctx.drawTexturedRectBatched(pair, x      , y + 68,   0, 162, 113,   4, color); // bottom (left)
+			ctx.drawTexturedRectBatched(pair, x + 113, y +  4, 172,  98,   4,  68, color); // right (bottom)
+			ctx.drawTexturedRectBatched(pair, x +   4, y +  4,  13,  13, 109,  64, color); // middle
 		}
 		else if (type == InventoryOverlayType.CRAFTER)
 		{
@@ -163,33 +165,33 @@ public class InventoryOverlay
 			Pair<GpuTextureView, GpuSampler> pair = ctx.bindTexture(TEXTURE_DISPENSER);
 			if (pair == null) return;
 
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x     , y     ,   0,   0,   7,  61, color); // left (top)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x +  7, y     , 115,   0,  61,   7, color); // top (right)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x     , y + 61,   0, 159,  61,   7, color); // bottom (left)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x + 61, y +  7, 169, 105,   7,  61, color); // right (bottom)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x +  7, y +  7,  61,  16,  54,  54, color); // middle
+			ctx.drawTexturedRectBatched(pair, x     , y     ,   0,   0,   7,  61, color); // left (top)
+			ctx.drawTexturedRectBatched(pair, x +  7, y     , 115,   0,  61,   7, color); // top (right)
+			ctx.drawTexturedRectBatched(pair, x     , y + 61,   0, 159,  61,   7, color); // bottom (left)
+			ctx.drawTexturedRectBatched(pair, x + 61, y +  7, 169, 105,   7,  61, color); // right (bottom)
+			ctx.drawTexturedRectBatched(pair, x +  7, y +  7,  61,  16,  54,  54, color); // middle
 		}
 		else if (type == InventoryOverlayType.DISPENSER)
 		{
 			Pair<GpuTextureView, GpuSampler> pair = ctx.bindTexture(TEXTURE_DISPENSER);
 			if (pair == null) return;
 
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x     , y     ,   0,   0,   7,  61, color); // left (top)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x +  7, y     , 115,   0,  61,   7, color); // top (right)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x     , y + 61,   0, 159,  61,   7, color); // bottom (left)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x + 61, y +  7, 169, 105,   7,  61, color); // right (bottom)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x +  7, y +  7,  61,  16,  54,  54, color); // middle
+			ctx.drawTexturedRectBatched(pair, x     , y     ,   0,   0,   7,  61, color); // left (top)
+			ctx.drawTexturedRectBatched(pair, x +  7, y     , 115,   0,  61,   7, color); // top (right)
+			ctx.drawTexturedRectBatched(pair, x     , y + 61,   0, 159,  61,   7, color); // bottom (left)
+			ctx.drawTexturedRectBatched(pair, x + 61, y +  7, 169, 105,   7,  61, color); // right (bottom)
+			ctx.drawTexturedRectBatched(pair, x +  7, y +  7,  61,  16,  54,  54, color); // middle
 		}
 		else if (type == InventoryOverlayType.HOPPER)
 		{
 			Pair<GpuTextureView, GpuSampler> pair = ctx.bindTexture(TEXTURE_HOPPER);
 			if (pair == null) return;
 
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x      , y     ,   0,   0,   7,  25, color); // left (top)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x +   7, y     ,  79,   0,  97,   7, color); // top (right)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x      , y + 25,   0, 126,  97,   7, color); // bottom (left)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x +  97, y +  7, 169, 108,   7,  25, color); // right (bottom)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x +   7, y +  7,  43,  19,  90,  18, color); // middle
+			ctx.drawTexturedRectBatched(pair, x      , y     ,   0,   0,   7,  25, color); // left (top)
+			ctx.drawTexturedRectBatched(pair, x +   7, y     ,  79,   0,  97,   7, color); // top (right)
+			ctx.drawTexturedRectBatched(pair, x      , y + 25,   0, 126,  97,   7, color); // bottom (left)
+			ctx.drawTexturedRectBatched(pair, x +  97, y +  7, 169, 108,   7,  25, color); // right (bottom)
+			ctx.drawTexturedRectBatched(pair, x +   7, y +  7,  43,  19,  90,  18, color); // middle
 		}
 		// Most likely a Villager, or possibly a Llama
 		else if (type == InventoryOverlayType.VILLAGER)
@@ -197,11 +199,11 @@ public class InventoryOverlay
 			Pair<GpuTextureView, GpuSampler> pair = ctx.bindTexture(TEXTURE_DOUBLE_CHEST);
 			if (pair == null) return;
 
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x     , y     ,   0,   0,   7,  79, color); // left (top)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x +  7, y     , 133,   0,  43,   7, color); // top (right)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x     , y + 79,   0, 215,  43,   7, color); // bottom (left)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x + 43, y +  7, 169, 143,   7,  79, color); // right (bottom)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x +  7, y +  7,   7,  17,  36,  72, color); // 2x4 slots
+			ctx.drawTexturedRectBatched(pair, x     , y     ,   0,   0,   7,  79, color); // left (top)
+			ctx.drawTexturedRectBatched(pair, x +  7, y     , 133,   0,  43,   7, color); // top (right)
+			ctx.drawTexturedRectBatched(pair, x     , y + 79,   0, 215,  43,   7, color); // bottom (left)
+			ctx.drawTexturedRectBatched(pair, x + 43, y +  7, 169, 143,   7,  79, color); // right (bottom)
+			ctx.drawTexturedRectBatched(pair, x +  7, y +  7,   7,  17,  36,  72, color); // 2x4 slots
 		}
 		else if (type == InventoryOverlayType.FIXED_27)
 		{
@@ -221,22 +223,22 @@ public class InventoryOverlay
 			int bgw = Math.min(totalSlots, slotsPerRow) * 18 + 7;
 			int bgh = rows * 18 + 7;
 
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x      , y      ,         0,         0,   7, bgh, color); // left (top)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x +   7, y      , 176 - bgw,         0, bgw,   7, color); // top (right)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x      , y + bgh,         0,       215, bgw,   7, color); // bottom (left)
-			RenderUtils.drawTexturedRectBatched(ctx, pair, x + bgw, y +   7,       169, 222 - bgh,   7, bgh, color); // right (bottom)
+			ctx.drawTexturedRectBatched(pair, x      , y      ,         0,         0,   7, bgh, color); // left (top)
+			ctx.drawTexturedRectBatched(pair, x +   7, y      , 176 - bgw,         0, bgw,   7, color); // top (right)
+			ctx.drawTexturedRectBatched(pair, x      , y + bgh,         0,       215, bgw,   7, color); // bottom (left)
+			ctx.drawTexturedRectBatched(pair, x + bgw, y +   7,       169, 222 - bgh,   7, bgh, color); // right (bottom)
 
 			for (int row = 0; row < rows; row++)
 			{
-				int rowLen = Mth.clamp(totalSlots - (row * slotsPerRow), 1, slotsPerRow);
-				RenderUtils.drawTexturedRectBatched(ctx, pair, x + 7, y + row * 18 + 7, 7, 17, rowLen * 18, 18, color);
+				int rowLen = MathUtils.clamp(totalSlots - (row * slotsPerRow), 1, slotsPerRow);
+				ctx.drawTexturedRectBatched(pair, x + 7, y + row * 18 + 7, 7, 17, rowLen * 18, 18, color);
 
 				// Render the background for the last non-existing slots on the last row,
 				// in two strips of the background texture from the double chest texture's top part.
 				if (rows > 1 && rowLen < slotsPerRow)
 				{
-					RenderUtils.drawTexturedRectBatched(ctx, pair, x + rowLen * 18 + 7, y + row * 18 +  7, 7, 3, (slotsPerRow - rowLen) * 18, 9, color);
-					RenderUtils.drawTexturedRectBatched(ctx, pair, x + rowLen * 18 + 7, y + row * 18 + 16, 7, 3, (slotsPerRow - rowLen) * 18, 9, color);
+					ctx.drawTexturedRectBatched(pair, x + rowLen * 18 + 7, y + row * 18 +  7, 7, 3, (slotsPerRow - rowLen) * 18, 9, color);
+					ctx.drawTexturedRectBatched(pair, x + rowLen * 18 + 7, y + row * 18 + 16, 7, 3, (slotsPerRow - rowLen) * 18, 9, color);
 				}
 			}
 		}
@@ -247,11 +249,11 @@ public class InventoryOverlay
 	    Pair<GpuTextureView, GpuSampler> pair = ctx.bindTexture(TEXTURE_SINGLE_CHEST);
 	    if (pair == null) return;
 
-        RenderUtils.drawTexturedRectBatched(ctx, pair, x      , y     ,   0,   0,   7,  61, color); // left (top)
-        RenderUtils.drawTexturedRectBatched(ctx, pair, x +   7, y     ,   7,   0, 169,   7, color); // top (right)
-        RenderUtils.drawTexturedRectBatched(ctx, pair, x      , y + 61,   0, 159, 169,   7, color); // bottom (left)
-        RenderUtils.drawTexturedRectBatched(ctx, pair, x + 169, y +  7, 169, 105,   7,  61, color); // right (bottom)
-        RenderUtils.drawTexturedRectBatched(ctx, pair, x +   7, y +  7,   7,  17, 162,  54, color); // middle
+        ctx.drawTexturedRectBatched(pair, x      , y     ,   0,   0,   7,  61, color); // left (top)
+        ctx.drawTexturedRectBatched(pair, x +   7, y     ,   7,   0, 169,   7, color); // top (right)
+        ctx.drawTexturedRectBatched(pair, x      , y + 61,   0, 159, 169,   7, color); // bottom (left)
+        ctx.drawTexturedRectBatched(pair, x + 169, y +  7, 169, 105,   7,  61, color); // right (bottom)
+        ctx.drawTexturedRectBatched(pair, x +   7, y +  7,   7,  17, 162,  54, color); // middle
     }
 
     public static void renderInventoryBackground54(GuiContext ctx, int x, int y, int color)
@@ -259,11 +261,11 @@ public class InventoryOverlay
 	    Pair<GpuTextureView, GpuSampler> pair = ctx.bindTexture(TEXTURE_DOUBLE_CHEST);
 	    if (pair == null) return;
 
-        RenderUtils.drawTexturedRectBatched(ctx, pair, x      , y      ,   0,   0,   7, 115, color); // left (top)
-        RenderUtils.drawTexturedRectBatched(ctx, pair, x +   7, y      ,   7,   0, 169,   7, color); // top (right)
-        RenderUtils.drawTexturedRectBatched(ctx, pair, x      , y + 115,   0, 215, 169,   7, color); // bottom (left)
-        RenderUtils.drawTexturedRectBatched(ctx, pair, x + 169, y +   7, 169, 107,   7, 115, color); // right (bottom)
-        RenderUtils.drawTexturedRectBatched(ctx, pair, x +   7, y +   7,   7,  17, 162, 108, color); // middle
+        ctx.drawTexturedRectBatched(pair, x      , y      ,   0,   0,   7, 115, color); // left (top)
+        ctx.drawTexturedRectBatched(pair, x +   7, y      ,   7,   0, 169,   7, color); // top (right)
+        ctx.drawTexturedRectBatched(pair, x      , y + 115,   0, 215, 169,   7, color); // bottom (left)
+        ctx.drawTexturedRectBatched(pair, x + 169, y +   7, 169, 107,   7, 115, color); // right (bottom)
+        ctx.drawTexturedRectBatched(pair, x +   7, y +   7,   7,  17, 162, 108, color); // middle
     }
 
 	public static void renderInventoryBackgroundSlots(GuiContext ctx, InventoryOverlayType type, Container inv, int x, int y)
@@ -292,7 +294,7 @@ public class InventoryOverlay
 
 	public static void renderBrewerBackgroundSlots(GuiContext ctx, Container inv, int x, int y)
     {
-        renderBrewerBackgroundSlots(ctx, inv, x, y, 0.9f, 0, 0);
+        renderBrewerBackgroundSlots(ctx, inv, x, y, 0.9f, ctx.mouseX(), ctx.mouseY());
     }
 
     public static void renderBrewerBackgroundSlots(GuiContext ctx, Container inv, int x, int y, float scale, double mouseX, double mouseY)
@@ -317,7 +319,7 @@ public class InventoryOverlay
 
     public static void renderHorseArmorBackgroundSlots(GuiContext ctx, Container inv, int x, int y)
     {
-        renderHorseArmorBackgroundSlots(ctx, inv, x, y, 0.9f, 0, 0);
+        renderHorseArmorBackgroundSlots(ctx, inv, x, y, 0.9f, ctx.mouseX(), ctx.mouseY());
     }
 
     public static void renderHorseArmorBackgroundSlots(GuiContext ctx, Container inv, int x, int y, float scale, double mouseX, double mouseY)
@@ -335,7 +337,7 @@ public class InventoryOverlay
 
 	public static void renderNautilusArmorBackgroundSlots(GuiContext ctx, Container inv, int x, int y)
 	{
-		renderNautilusArmorBackgroundSlots(ctx, inv, x, y, 0.9f, 0, 0);
+		renderNautilusArmorBackgroundSlots(ctx, inv, x, y, 0.9f, ctx.mouseX(), ctx.mouseY());
 	}
 
 	public static void renderNautilusArmorBackgroundSlots(GuiContext ctx, Container inv, int x, int y, float scale, double mouseX, double mouseY)
@@ -353,7 +355,7 @@ public class InventoryOverlay
 
 	public static void renderLlamaArmorBackgroundSlots(GuiContext ctx, Container inv, int x, int y)
     {
-        renderLlamaArmorBackgroundSlots(ctx, inv, x, y, 0.9f, 0, 0);
+        renderLlamaArmorBackgroundSlots(ctx, inv, x, y, 0.9f, ctx.mouseX(), ctx.mouseY());
     }
 
     public static void renderLlamaArmorBackgroundSlots(GuiContext ctx, Container inv, int x, int y, float scale, double mouseX, double mouseY)
@@ -366,7 +368,7 @@ public class InventoryOverlay
 
     public static void renderWolfArmorBackgroundSlots(GuiContext ctx, Container inv, int x, int y)
     {
-        renderWolfArmorBackgroundSlots(ctx, inv, x, y, 0.9f, 0, 0);
+        renderWolfArmorBackgroundSlots(ctx, inv, x, y, 0.9f, ctx.mouseX(), ctx.mouseY());
     }
 
     public static void renderWolfArmorBackgroundSlots(GuiContext ctx, Container inv, int x, int y, float scale, double mouseX, double mouseY)
@@ -382,19 +384,19 @@ public class InventoryOverlay
 	    Pair<GpuTextureView, GpuSampler> pair = ctx.bindTexture(TEXTURE_DISPENSER);
 	    if (pair == null) return;
 
-        RenderUtils.drawTexturedRectBatched(ctx, pair, x     , y     ,   0,   0, 50, 83); // top-left (main part)
-        RenderUtils.drawTexturedRectBatched(ctx, pair, x + 50, y     , 173,   0,  3, 83); // right edge top
-        RenderUtils.drawTexturedRectBatched(ctx, pair, x     , y + 83,   0, 163, 50,  3); // bottom edge left
-        RenderUtils.drawTexturedRectBatched(ctx, pair, x + 50, y + 83, 173, 163,  3,  3); // bottom right corner
+        ctx.drawTexturedRectBatched(pair, x     , y     ,   0,   0, 50, 83); // top-left (main part)
+		ctx.drawTexturedRectBatched(pair, x + 50, y     , 173,   0,  3, 83); // right edge top
+		ctx.drawTexturedRectBatched(pair, x     , y + 83,   0, 163, 50,  3); // bottom edge left
+		ctx.drawTexturedRectBatched(pair, x + 50, y + 83, 173, 163,  3,  3); // bottom right corner
 
         for (int i = 0, xOff = 7, yOff = 7; i < 4; ++i, yOff += 18)
         {
-            RenderUtils.drawTexturedRectBatched(ctx, pair, x + xOff, y + yOff, 61, 16, 18, 18);
+			ctx.drawTexturedRectBatched(pair, x + xOff, y + yOff, 61, 16, 18, 18);
         }
 
         // Main hand and offhand
-        RenderUtils.drawTexturedRectBatched(ctx, pair, x + 28, y + 2 * 18 + 7, 61, 16, 18, 18);
-        RenderUtils.drawTexturedRectBatched(ctx, pair, x + 28, y + 3 * 18 + 7, 61, 16, 18, 18);
+		ctx.drawTexturedRectBatched(pair, x + 28, y + 2 * 18 + 7, 61, 16, 18, 18);
+		ctx.drawTexturedRectBatched(pair, x + 28, y + 3 * 18 + 7, 61, 16, 18, 18);
 
 	    if (entity.getItemBySlot(EquipmentSlot.MAINHAND).isEmpty())
 	    {
@@ -472,6 +474,10 @@ public class InventoryOverlay
 			{
 				return InventoryOverlayType.BOOKSHELF;
 			}
+			case BeehiveBlockEntity itemStacks ->
+			{
+				return InventoryOverlayType.BOOKSHELF;
+			}
 			case ShelfBlockEntity itemStacks ->
 			{
 				return InventoryOverlayType.WALL_SHELF;
@@ -509,6 +515,10 @@ public class InventoryOverlay
 					return InventoryOverlayType.NAUTILUS;
 				}
 				else if (inventory.malilib$getEntityOwner() instanceof Piglin)
+				{
+					return InventoryOverlayType.VILLAGER;
+				}
+				else if (inventory.malilib$getEntityOwner() instanceof Pillager)
 				{
 					return InventoryOverlayType.VILLAGER;
 				}
@@ -575,6 +585,10 @@ public class InventoryOverlay
 				return InventoryOverlayType.SINGLE_ITEM;
 			}
 			else if (block instanceof ChiseledBookShelfBlock)
+			{
+				return InventoryOverlayType.BOOKSHELF;
+			}
+			else if (block instanceof BeehiveBlock)
 			{
 				return InventoryOverlayType.BOOKSHELF;
 			}
@@ -676,6 +690,10 @@ public class InventoryOverlay
 			{
 				return InventoryOverlayType.BOOKSHELF;
 			}
+			else if (blockType.equals(BlockEntityTypes.BEEHIVE))
+			{
+				return InventoryOverlayType.BOOKSHELF;
+			}
 			else if (blockType.equals(BlockEntityTypes.SHELF))
 			{
 				return InventoryOverlayType.WALL_SHELF;
@@ -700,6 +718,7 @@ public class InventoryOverlay
 				entityType.equals(EntityTypes.MANGROVE_CHEST_BOAT) ||
 				entityType.equals(EntityTypes.OAK_CHEST_BOAT) ||
 				entityType.equals(EntityTypes.PALE_OAK_CHEST_BOAT) ||
+				entityType.equals(EntityTypes.POPLAR_CHEST_BOAT) ||
 				entityType.equals(EntityTypes.SPRUCE_CHEST_BOAT))
 			{
 				return InventoryOverlayType.FIXED_27;
@@ -709,22 +728,22 @@ public class InventoryOverlay
 				return InventoryOverlayType.HOPPER;
 			}
 			else if (entityType.equals(EntityTypes.HORSE) ||
-					entityType.equals(EntityTypes.DONKEY) ||
-					entityType.equals(EntityTypes.MULE) ||
-					entityType.equals(EntityTypes.CAMEL) ||
-					entityType.equals(EntityTypes.SKELETON_HORSE) ||
-					entityType.equals(EntityTypes.CAMEL_HUSK) ||
-					entityType.equals(EntityTypes.ZOMBIE_HORSE))
+					 entityType.equals(EntityTypes.DONKEY) ||
+					 entityType.equals(EntityTypes.MULE) ||
+					 entityType.equals(EntityTypes.CAMEL) ||
+					 entityType.equals(EntityTypes.SKELETON_HORSE) ||
+					 entityType.equals(EntityTypes.CAMEL_HUSK) ||
+					 entityType.equals(EntityTypes.ZOMBIE_HORSE))
 			{
 				return InventoryOverlayType.HORSE;
 			}
 			else if (entityType.equals(EntityTypes.LLAMA) ||
-					entityType.equals(EntityTypes.TRADER_LLAMA))
+					 entityType.equals(EntityTypes.TRADER_LLAMA))
 			{
 				return InventoryOverlayType.LLAMA;
 			}
 			else if (entityType.equals(EntityTypes.NAUTILUS) ||
-					entityType.equals(EntityTypes.ZOMBIE_NAUTILUS))
+					 entityType.equals(EntityTypes.ZOMBIE_NAUTILUS))
 			{
 				return InventoryOverlayType.NAUTILUS;
 			}
@@ -745,11 +764,11 @@ public class InventoryOverlay
 				return InventoryOverlayType.COPPER_GOLEM;
 			}
 			else if (entityType.equals(EntityTypes.VILLAGER) ||
-					entityType.equals(EntityTypes.ALLAY) ||
-					entityType.equals(EntityTypes.PILLAGER) ||
-					entityType.equals(EntityTypes.PIGLIN) ||
-					entityType.equals(EntityTypes.WANDERING_TRADER) ||
-					entityType.equals(EntityTypes.ZOMBIE_VILLAGER))
+					 entityType.equals(EntityTypes.ALLAY) ||
+					 entityType.equals(EntityTypes.PILLAGER) ||
+					 entityType.equals(EntityTypes.PIGLIN) ||
+					 entityType.equals(EntityTypes.WANDERING_TRADER) ||
+					 entityType.equals(EntityTypes.ZOMBIE_VILLAGER))
 			{
 				return InventoryOverlayType.VILLAGER;
 			}
@@ -957,29 +976,7 @@ public class InventoryOverlay
 
 	public static void renderInventoryStacks(GuiContext ctx, InventoryOverlayType type, Container inv, int startX, int startY, int slotsPerRow, int startSlot, int maxSlots)
 	{
-		renderInventoryStacks(ctx, type, inv, startX, startY, slotsPerRow, startSlot, maxSlots, Set.of(), 0, 0);
-	}
-
-	/**
-	 * Supports lockable Crafter Slots
-	 * @param ctx ()
-	 * @param type ()
-	 * @param inv ()
-	 * @param startX ()
-	 * @param startY ()
-	 * @param slotsPerRow ()
-	 * @param startSlot ()
-	 * @param maxSlots ()
-	 * @param disabledSlots (Locked Crafter Slots as a numbered Set)
-	 */
-	public static void renderInventoryStacks(GuiContext ctx, InventoryOverlayType type, Container inv, int startX, int startY, int slotsPerRow, int startSlot, int maxSlots, Set<Integer> disabledSlots)
-	{
-		renderInventoryStacks(ctx, type, inv, startX, startY, slotsPerRow, startSlot, maxSlots, disabledSlots, 0, 0);
-	}
-
-	public static void renderInventoryStacks(GuiContext ctx, InventoryOverlayType type, Container inv, int startX, int startY, int slotsPerRow, int startSlot, int maxSlots, double mouseX, double mouseY)
-	{
-		renderInventoryStacks(ctx, type, inv, startX, startY, slotsPerRow, startSlot, maxSlots, Set.of(), mouseX, mouseY);
+		renderInventoryStacks(ctx, type, inv, startX, startY, slotsPerRow, startSlot, maxSlots, Set.of());
 	}
 
 	/**
@@ -994,10 +991,8 @@ public class InventoryOverlay
 	 * @param startSlot ()
 	 * @param maxSlots ()
 	 * @param disabledSlots  (Locked Crafter Slots as a numbered Set)
-	 * @param mouseX ()
-	 * @param mouseY ()
 	 */
-	public static void renderInventoryStacks(GuiContext ctx, InventoryOverlayType type, Container inv, int startX, int startY, int slotsPerRow, int startSlot, int maxSlots, Set<Integer> disabledSlots, double mouseX, double mouseY)
+	public static void renderInventoryStacks(GuiContext ctx, InventoryOverlayType type, Container inv, int startX, int startY, int slotsPerRow, int startSlot, int maxSlots, Set<Integer> disabledSlots)
 	{
 		if (inv == null)
 		{
@@ -1007,71 +1002,75 @@ public class InventoryOverlay
 
 		if (type == InventoryOverlayType.FURNACE)
 		{
-			renderStackAt(ctx, inv.getItem(0), startX + 8, startY + 8, 1, mouseX, mouseY);
-			renderStackAt(ctx, inv.getItem(1), startX + 8, startY + 44, 1, mouseX, mouseY);
-			renderStackAt(ctx, inv.getItem(2), startX + 68, startY + 26, 1, mouseX, mouseY);
+			renderStackAt(ctx, inv.getItem(0), startX + 8, startY + 8, 1);
+			renderStackAt(ctx, inv.getItem(1), startX + 8, startY + 44, 1);
+			renderStackAt(ctx, inv.getItem(2), startX + 68, startY + 26, 1);
 		}
 		else if (type == InventoryOverlayType.BREWING_STAND)
 		{
-			renderStackAt(ctx, inv.getItem(0), startX + 47, startY + 42, 1, mouseX, mouseY);
-			renderStackAt(ctx, inv.getItem(1), startX + 70, startY + 49, 1, mouseX, mouseY);
-			renderStackAt(ctx, inv.getItem(2), startX + 93, startY + 42, 1, mouseX, mouseY);
-			renderStackAt(ctx, inv.getItem(3), startX + 70, startY + 8, 1, mouseX, mouseY);
-			renderStackAt(ctx, inv.getItem(4), startX + 8, startY + 8, 1, mouseX, mouseY);
+			renderStackAt(ctx, inv.getItem(0), startX + 47, startY + 42, 1);
+			renderStackAt(ctx, inv.getItem(1), startX + 70, startY + 49, 1);
+			renderStackAt(ctx, inv.getItem(2), startX + 93, startY + 42, 1);
+			renderStackAt(ctx, inv.getItem(3), startX + 70, startY + 8, 1);
+			renderStackAt(ctx, inv.getItem(4), startX + 8, startY + 8, 1);
 		}
 		else
 		{
-			final int slots = inv.getContainerSize();
-			int x = startX;
-			int y = startY;
-
 			if (maxSlots < 0)
 			{
-				maxSlots = slots;
+				maxSlots = inv.getContainerSize();;
 			}
 
-//            LOGGER.debug("renderInventoryStacks: slotsPerRow [{}], startSlot [{}], maxSlots [{}]", slotsPerRow, startSlot, maxSlots);
-
-			for (int slot = startSlot, i = 0; slot < slots && i < maxSlots; )
-			{
-				for (int column = 0; column < slotsPerRow && slot < slots && i < maxSlots; ++column, ++slot, ++i)
-				{
-					ItemStack stack = inv.getItem(slot).copy();
-
-					if (disabledSlots.contains(slot))
-					{
-						// Requires -1 offset, because locked texture is 18 x 18.
-						renderLockedSlotAt(ctx, x - 1, y - 1, 1, mouseX, mouseY);
-					}
-					else if (!stack.isEmpty())
-					{
-//                        LOGGER.debug("renderInventoryStacks: slot[{}/{}]: [{}]", slot, slots, stack.toString());
-						renderStackAt(ctx, stack, x, y, 1, mouseX, mouseY);
-					}
-
-					x += 18;
-				}
-
-				x = startX;
-				y += 18;
-			}
+			renderItemStacks(ctx, inv, startX, startY, slotsPerRow, startSlot, maxSlots, disabledSlots);
 		}
 
-		if (hoveredStack != null)
+		renderHoveredStack(ctx);
+	}
+
+	public static void renderInventoryStacks(GuiContext ctx, InventoryOverlayType type, ImmutableList<InventoryOverlaySlot> slots, int startX, int startY, int slotsPerRow, int startSlot, int maxSlots)
+	{
+		if (slots == null || slots.isEmpty())
 		{
-			var stack = hoveredStack.copy();
-			hoveredStack = null;
-			// Some mixin / side effects can happen here
-			renderStackToolTipStyled(ctx, (int) mouseX, (int) mouseY, stack);
+			// Only so this doesn't crash if inv was set to null
+			int totalSlots = maxSlots > 0 ? maxSlots : INV_PROPS_TEMP.totalSlots;
+			ImmutableList.Builder<InventoryOverlaySlot> builder = ImmutableList.builder();
+
+			for (int i = 0; i < totalSlots; i++)
+			{
+				builder.add(InventoryOverlaySlot.EMPTY);
+			}
+
+			slots = builder.build();
 		}
+
+		if (type == InventoryOverlayType.FURNACE && slots.size() >= 3)
+		{
+			renderBatchedSlotAt(ctx, slots.get(0), startX + 8, startY + 8);
+			renderBatchedSlotAt(ctx, slots.get(1), startX + 8, startY + 44);
+			renderBatchedSlotAt(ctx, slots.get(2), startX + 68, startY + 26);
+		}
+		else if (type == InventoryOverlayType.BREWING_STAND && slots.size() >= 5)
+		{
+			renderBatchedSlotAt(ctx, slots.get(0), startX + 47, startY + 42);
+			renderBatchedSlotAt(ctx, slots.get(1), startX + 70, startY + 49);
+			renderBatchedSlotAt(ctx, slots.get(2), startX + 93, startY + 42);
+			renderBatchedSlotAt(ctx, slots.get(3), startX + 70, startY +  8);
+			renderBatchedSlotAt(ctx, slots.get(4), startX +  8, startY +  8);
+		}
+		else
+		{
+			if (maxSlots < 0)
+			{
+				maxSlots = slots.size();
+			}
+
+			renderItemStacks(ctx, slots, startX, startY, slotsPerRow, startSlot, maxSlots);
+		}
+
+		renderHoveredStack(ctx);
 	}
 
 	public static void renderEquipmentStacks(GuiContext ctx, LivingEntity entity, int x, int y)
-    {
-        renderEquipmentStacks(ctx, entity, x, y, 0, 0);
-    }
-
-    public static void renderEquipmentStacks(GuiContext ctx, LivingEntity entity, int x, int y, double mouseX, double mouseY)
     {
         for (int i = 0, xOff = 7, yOff = 7; i < 4; ++i, yOff += 18)
         {
@@ -1080,7 +1079,7 @@ public class InventoryOverlay
 
             if (!stack.isEmpty())
             {
-                renderStackAt(ctx, stack.copy(), x + xOff + 1, y + yOff + 1, 1, mouseX, mouseY);
+                renderStackAt(ctx, stack.copy(), x + xOff + 1, y + yOff + 1, 1);
             }
         }
 
@@ -1088,24 +1087,80 @@ public class InventoryOverlay
 
         if (!stack.isEmpty())
         {
-            renderStackAt(ctx, stack.copy(), x + 28, y + 2 * 18 + 7 + 1, 1, mouseX, mouseY);
+            renderStackAt(ctx, stack.copy(), x + 28, y + 2 * 18 + 7 + 1, 1);
         }
 
         stack = entity.getItemBySlot(EquipmentSlot.OFFHAND);
 
         if (!stack.isEmpty())
         {
-            renderStackAt(ctx, stack.copy(), x + 28, y + 3 * 18 + 7 + 1, 1, mouseX, mouseY);
+            renderStackAt(ctx, stack.copy(), x + 28, y + 3 * 18 + 7 + 1, 1);
         }
 
-        if (hoveredStack != null)
-        {
-            stack = hoveredStack.copy();
-            hoveredStack = null;
-            // Some mixin / side effects can happen here, so reset hoveredStack
-            renderStackToolTipStyled(ctx, (int) mouseX, (int) mouseY, stack);
-        }
+        renderHoveredStack(ctx);
     }
+
+	public static void renderItemStacks(GuiContext ctx, Container inv, int startX, int startY, int slotsPerRow, int startSlot, int maxSlots)
+	{
+		renderItemStacks(ctx, inv, startX, startY, slotsPerRow, startSlot, maxSlots, Set.of());
+	}
+
+	/**
+	 * Renders a Container.  Now supports Lockable Crafter Slots.
+	 *
+	 * @param ctx ()
+	 * @param inv ()
+	 * @param startX ()
+	 * @param startY ()
+	 * @param slotsPerRow ()
+	 * @param startSlot ()
+	 * @param maxSlots ()
+	 * @param disabledSlots  (Locked Crafter Slots as a numbered Set)
+	 */
+	public static void renderItemStacks(GuiContext ctx, Container inv, int startX, int startY, int slotsPerRow, int startSlot, int maxSlots, Set<Integer> disabledSlots)
+	{
+		final int slots = inv.getContainerSize();
+		int x = startX;
+		int y = startY;
+
+		if (maxSlots < 0)
+		{
+			maxSlots = slots;
+		}
+
+//		if (MaLiLibReference.DEBUG_MODE)
+//		{
+//			MaLiLib.LOGGER.error("renderItemStacks(inv): maxSlots: [{}], inv.size(): [{}], disabledSlots: [{}]", maxSlots, inv.getContainerSize(), disabledSlots.toString());
+//		}
+
+		for (int slot = startSlot, i = 0; slot < slots && i < maxSlots;)
+		{
+			for (int column = 0; column < slotsPerRow && slot < slots && i < maxSlots; ++column, ++slot, ++i)
+			{
+				ItemStack stack = inv.getItem(slot).copy();
+
+//				if (MaLiLibReference.DEBUG_MODE)
+//				{
+//					MaLiLib.LOGGER.warn("renderItemStacks(inv): SLOT[{}]: stack: [{}], hasDisabled: [{}]", slot, stack.toString(), disabledSlots.contains(slot));
+//				}
+
+				if (disabledSlots.contains(slot))
+				{
+					// Requires -1 offset, because locked texture is 18 x 18.
+					renderLockedSlotAt(ctx, x - 1, y - 1, 1);
+				}
+				else if (!stack.isEmpty())
+				{
+					renderStackAt(ctx, stack, x, y, 1);
+				}
+
+				x += 18;
+			}
+
+			x = startX;
+			y += 18;
+		}
+	}
 
     public static void renderItemStacks(GuiContext ctx, NonNullList<@NotNull ItemStack> items, int startX, int startY, int slotsPerRow, int startSlot, int maxSlots)
     {
@@ -1135,16 +1190,26 @@ public class InventoryOverlay
             maxSlots = slots;
         }
 
-        for (int slot = startSlot, i = 0; slot < slots && i < maxSlots;)
+//	    if (MaLiLibReference.DEBUG_MODE)
+//	    {
+//		    MaLiLib.LOGGER.error("renderItemStacks(items): maxSlots: [{}], items.size(): [{}], disabledSlots: [{}]", maxSlots, items.size(), disabledSlots.toString());
+//	    }
+
+	    for (int slot = startSlot, i = 0; slot < slots && i < maxSlots;)
         {
             for (int column = 0; column < slotsPerRow && slot < slots && i < maxSlots; ++column, ++slot, ++i)
             {
                 ItemStack stack = items.get(slot).copy();
 
+//				if (MaLiLibReference.DEBUG_MODE)
+//				{
+//					MaLiLib.LOGGER.warn("renderItemStacks(items): SLOT[{}]: stack: [{}], hasDisabled: [{}]", slot, stack.toString(), disabledSlots.contains(slot));
+//				}
+
                 if (disabledSlots.contains(slot))
                 {
                     // Requires -1 offset, because locked texture is 18 x 18.
-                    renderLockedSlotAt(ctx, x - 1, y - 1, 1, 0, 0);
+                    renderLockedSlotAt(ctx, x - 1, y - 1, 1);
                 }
                 else if (!stack.isEmpty())
                 {
@@ -1159,9 +1224,131 @@ public class InventoryOverlay
         }
     }
 
-    public static void renderStackAt(GuiContext ctx, ItemStack stack, float x, float y, float scale)
+	/**
+	 * Renders an InventoryOverlaySlot List.
+	 *
+	 * @param ctx ()
+	 * @param items ()
+	 * @param startX ()
+	 * @param startY ()
+	 * @param slotsPerRow ()
+	 * @param startSlot ()
+	 * @param maxSlots ()
+	 */
+	public static void renderItemStacks(GuiContext ctx, ImmutableList<InventoryOverlaySlot> items, int startX, int startY, int slotsPerRow, int startSlot, int maxSlots)
+	{
+		final int slots = items.size();
+		int x = startX;
+		int y = startY;
+
+		if (maxSlots < 0)
+		{
+			maxSlots = slots;
+		}
+
+//		if (MaLiLibReference.DEBUG_MODE)
+//		{
+//			MaLiLib.LOGGER.error("renderItemStacks(): maxSlots: [{}], items.size(): [{}]", maxSlots, items.size());
+//		}
+
+		for (int slot = startSlot, i = 0; slot < slots && i < maxSlots;)
+		{
+			for (int column = 0; column < slotsPerRow && slot < slots && i < maxSlots; ++column, ++slot, ++i)
+			{
+				InventoryOverlaySlot entry = items.get(slot);
+
+//				if (MaLiLibReference.DEBUG_MODE)
+//				{
+//					MaLiLib.LOGGER.warn("renderItemStacks(): Slot[{}]; entry: [{}]", slot, entry.toString());
+//				}
+
+				renderBatchedSlotAt(ctx, entry, x, y);
+				x += 18;
+			}
+
+			x = startX;
+			y += 18;
+		}
+	}
+
+	public static void renderBatchedSlotAt(GuiContext ctx, InventoryOverlaySlot slot, int x, int y)
+	{
+		renderBatchedSlotAt(ctx, slot, x, y, 1.0f, ctx.mouseX(), ctx.mouseY());
+	}
+
+	public static void renderBatchedSlotAt(GuiContext ctx, InventoryOverlaySlot slot, int x, int y, float scale)
+	{
+		renderBatchedSlotAt(ctx, slot, x, y, scale, ctx.mouseX(), ctx.mouseY());
+	}
+
+	public static void renderBatchedSlotAt(GuiContext ctx, InventoryOverlaySlot slot, int x, int y, float scale, double mouseX, double mouseY)
+	{
+		int size = 16;      // slot Size
+
+		// Render behind the Item (Checks whether it's enabled)
+		slot.renderBackgroundHighlightAt(ctx, x, y, (int) (size * scale));
+
+		if (slot.locked())
+		{
+			slot.renderLockedSlotAt(ctx, x - 1, y - 1, scale);
+		}
+		else if (!slot.stack().isEmpty())
+		{
+			slot.renderStackAt(ctx, x, y, scale);
+		}
+
+		// Render Over the Item (Checks whether it's enabled)
+		slot.renderForegroundHighlightAt(ctx, x, y, (int) (size * scale));
+
+
+		if (mouseX >= x && mouseX < x + (size * scale) && mouseY >= y && mouseY < y + (size * scale))
+		{
+			if (slot.stack().isEmpty())
+			{
+				hoveredStack = null;
+			}
+			else
+			{
+				hoveredStack = slot.stack().copy();
+			}
+		}
+	}
+
+	public static void renderHighlightAt(GuiContext ctx, int x, int y, int size, Color4f color)
+	{
+		renderHighlightAt(ctx, x, y, size, color, false, null);
+	}
+
+	public static void renderHighlightAt(GuiContext ctx, int x, int y, int size, Color4f color, boolean border)
+	{
+		renderHighlightAt(ctx, x, y, size, color, border, null);
+	}
+
+	public static void renderHighlightAt(GuiContext ctx, int x, int y, int size, Color4f color, boolean border, @Nullable Color4f borderColor)
+	{
+		// 18x18 Slot with a colored inset, and optional border
+		if (border)
+		{
+			ctx.drawRect(x + 1, y + 1, size - 2, size - 2, color.getIntValue());
+
+			if (borderColor != null)
+			{
+				ctx.drawOutline(x, y, size, size, 1, borderColor.getIntValue() | 0xFF000000);
+			}
+			else
+			{
+				ctx.drawOutline(x, y, size, size, 1, color.getIntValue() | 0xFF000000);
+			}
+		}
+		else
+		{
+			ctx.drawRect(x, y, size, size, color.getIntValue());
+		}
+	}
+
+	public static void renderStackAt(GuiContext ctx, ItemStack stack, float x, float y, float scale)
     {
-        renderStackAt(ctx, stack, x, y, scale, 0, 0);
+        renderStackAt(ctx, stack, x, y, scale, ctx.mouseX(), ctx.mouseY());
     }
 
     public static void renderStackAt(GuiContext ctx, ItemStack stack, float x, float y, float scale, double mouseX, double mouseY)
@@ -1178,6 +1365,11 @@ public class InventoryOverlay
             hoveredStack = stack.copy();
         }
     }
+
+	public static void renderLockedSlotAt(GuiContext ctx, float x, float y, float scale)
+	{
+		renderLockedSlotAt(ctx, x, y, scale, ctx.mouseX(), ctx.mouseY());
+	}
 
     /**
      * Render's a locked Crafter Slot at the specified location.
@@ -1196,7 +1388,7 @@ public class InventoryOverlay
 	    ctx.pose().pushMatrix();
 	    ctx.pose().translate(x, y);
 	    ctx.pose().scale(scale, scale);
-	    ctx.blitSprite(RenderPipelines.GUI_TEXTURED, TEXTURE_LOCKED_SLOT, 0, 0, 18, 18, color);
+	    ctx.blitSprite(GuiPipeline.TEXTURED, TEXTURE_LOCKED_SLOT, 0, 0, 18, 18, color);
 	    ctx.pose().popMatrix();
 
         if (mouseX >= x && mouseX < x + 16 * scale && mouseY >= y && mouseY < y + 16 * scale)
@@ -1207,17 +1399,22 @@ public class InventoryOverlay
 
     public static void renderBackgroundSlotAt(GuiContext ctx, Identifier texture, float x, float y)
     {
-        renderBackgroundSlotAt(ctx, texture, x, y, 0.9f, 0, 0);
+        renderBackgroundSlotAt(ctx, texture, x, y, 0.9f);
     }
 
-    public static void renderBackgroundSlotAt(GuiContext ctx, Identifier texture, float x, float y, float scale, double mouseX, double mouseY)
+	public static void renderBackgroundSlotAt(GuiContext ctx, Identifier texture, float x, float y, float scale)
+	{
+		renderBackgroundSlotAt(ctx, texture, x, y, scale, ctx.mouseX(), ctx.mouseY());
+	}
+
+	public static void renderBackgroundSlotAt(GuiContext ctx, Identifier texture, float x, float y, float scale, double mouseX, double mouseY)
     {
         int color = CommonColors.WHITE;
 
 	    ctx.pose().pushMatrix();
 	    ctx.pose().translate(x, y);
 	    ctx.pose().scale(scale, scale);
-	    ctx.blitSprite(RenderPipelines.GUI_TEXTURED, texture, 0, 0, 18, 18, color);
+	    ctx.blitSprite(GuiPipeline.TEXTURED, texture, 0, 0, 18, 18, color);
 	    ctx.pose().popMatrix();
 
         if (mouseX >= x && mouseX < x + 16 * scale && mouseY >= y && mouseY < y + 16 * scale)
@@ -1225,6 +1422,23 @@ public class InventoryOverlay
             hoveredStack = null;
         }
     }
+
+	public static void renderHoveredStack(GuiContext ctx)
+	{
+		renderHoveredStack(ctx, ctx.mouseX(), ctx.mouseY());
+	}
+
+	public static void renderHoveredStack(GuiContext ctx, double mouseX, double mouseY)
+	{
+		if (ctx.mc().gui.screen() instanceof InventoryOverlayScreen &&
+			hoveredStack != null)
+		{
+			var stack = hoveredStack.copy();
+			hoveredStack = null;
+			// Some mixin / side effects can happen here
+			renderStackToolTipStyled(ctx, (int) mouseX, (int) mouseY, stack);
+		}
+	}
 
     /**
      * This is a more "basic" hover tooltip
@@ -1257,7 +1471,7 @@ public class InventoryOverlay
 				}
 			}
 
-			RenderUtils.drawHoverText(ctx, x, y, lines);
+			ctx.drawHoverText(x, y, lines);
 		}
     }
 
@@ -1288,7 +1502,7 @@ public class InventoryOverlay
 					ctx.fontRenderer(), list, x, y,
 					DefaultTooltipPositioner.INSTANCE,
 					stack.get(DataComponents.TOOLTIP_STYLE),
-					false
+					0
 			);
 
             // Extra Hook for this tooltip style

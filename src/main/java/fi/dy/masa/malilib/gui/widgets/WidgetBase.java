@@ -5,10 +5,10 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.PreeditEvent;
 
 import fi.dy.masa.malilib.gui.GuiBase;
 import fi.dy.masa.malilib.render.GuiContext;
-import fi.dy.masa.malilib.render.RenderUtils;
 
 public abstract class WidgetBase
 {
@@ -20,7 +20,7 @@ public abstract class WidgetBase
     protected int y;
     protected int width;
     protected int height;
-    protected int zLevel;
+    protected boolean focused;
 
     public WidgetBase(int x, int y, int width, int height)
     {
@@ -57,11 +57,6 @@ public abstract class WidgetBase
     public void setY(int y)
     {
         this.y = y;
-    }
-
-    public void setZLevel(int zLevel)
-    {
-        this.zLevel = zLevel;
     }
 
     public int getWidth()
@@ -146,7 +141,11 @@ public abstract class WidgetBase
 
     public boolean onKeyTyped(KeyEvent input)
     {
-        return this.onKeyTypedImpl(input);
+        if (this.isFocused())
+        {
+            return this.onKeyTypedImpl(input);
+        }
+        return false;
     }
 
     protected boolean onKeyTypedImpl(KeyEvent input)
@@ -154,12 +153,37 @@ public abstract class WidgetBase
         return false;
     }
 
-    public boolean onCharTyped(CharacterEvent input)
+
+    public boolean onKeyReleased(KeyEvent input)
+    {
+        if (this.isFocused())
+        {
+            return this.onKeyReleasedImpl(input);
+        }
+        return false;
+    }
+
+	private boolean onKeyReleasedImpl(KeyEvent input)
+    {
+		return false;
+	}
+
+	public boolean onCharTyped(CharacterEvent input)
     {
         return this.onCharTypedImpl(input);
     }
 
     protected boolean onCharTypedImpl(CharacterEvent input)
+    {
+        return false;
+    }
+
+    public boolean onPreeditUpdated(PreeditEvent event)
+    {
+        return this.onPreeditUpdatedImpl(event);
+    }
+
+    protected boolean onPreeditUpdatedImpl(PreeditEvent event)
     {
         return false;
     }
@@ -179,30 +203,30 @@ public abstract class WidgetBase
 
     public void drawString(GuiContext ctx, int x, int y, int color, String text)
     {
-	    ctx.drawString(this.textRenderer, text, x, y, color, false);
+	    ctx.drawString(text, x, y, color, false);
     }
 
     public void drawCenteredString(GuiContext ctx, int x, int y, int color, String text)
     {
-	    ctx.drawString(this.textRenderer, text, x - this.getStringWidth(text) / 2, y, color, false);
+	    ctx.drawString(text, x - this.getStringWidth(text) / 2, y, color, false);
     }
 
     public void drawStringWithShadow(GuiContext ctx, int x, int y, int color, String text)
     {
-	    ctx.text(this.textRenderer, text, x, y, color);
+	    ctx.drawStringWithShadow(text, x, y, color);
     }
 
     public void drawCenteredStringWithShadow(GuiContext ctx, int x, int y, int color, String text)
     {
-	    ctx.centeredText(this.textRenderer, text, x, y, color);
+	    ctx.drawCenteredString(text, x, y, color);
     }
 
     public void drawBackgroundMask(GuiContext ctx)
     {
-        RenderUtils.drawTexturedRect(ctx, GuiBase.BG_TEXTURE, this.x + 1, this.y + 1, 0, 0, this.width - 2, this.height - 2);
+        ctx.drawTexturedRect(GuiBase.BG_TEXTURE, this.x + 1, this.y + 1, 0, 0, this.width - 2, this.height - 2);
     }
 
-    public void render(GuiContext ctx, int mouseX, int mouseY, boolean selected)
+    public void render(GuiContext ctx, boolean selected)
     {
         if (this.guiContext == null || !this.guiContext.equals(ctx))
         {
@@ -210,11 +234,42 @@ public abstract class WidgetBase
         }
     }
 
-    public void postRenderHovered(GuiContext ctx, int mouseX, int mouseY, boolean selected)
+    public void postRenderHovered(GuiContext ctx, boolean selected)
     {
         if (this.guiContext == null || !this.guiContext.equals(ctx))
         {
             this.guiContext = ctx;
         }
     }
+
+    public void setFocused(boolean newFocus)
+    {
+        if (this.focused != newFocus)
+        {
+            this.focused = newFocus;
+            if (newFocus)
+            {
+                this.onFocus();
+            }
+            else
+            {
+                this.onUnfocus();
+            }
+        }
+    }
+
+    public void onFocus()
+    {
+
+    }
+
+    public void onUnfocus()
+    {
+
+    }
+
+	public boolean isFocused()
+    {
+		return this.focused;
+	}
 }

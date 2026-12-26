@@ -2,6 +2,7 @@ package fi.dy.masa.malilib.gui.widgets;
 
 import java.util.function.IntConsumer;
 import net.minecraft.client.input.MouseButtonEvent;
+
 import com.google.common.collect.ImmutableList;
 import org.jetbrains.annotations.NotNull;
 
@@ -10,7 +11,6 @@ import fi.dy.masa.malilib.config.options.ConfigColor;
 import fi.dy.masa.malilib.gui.GuiBase;
 import fi.dy.masa.malilib.gui.GuiColorEditorHSV;
 import fi.dy.masa.malilib.render.GuiContext;
-import fi.dy.masa.malilib.render.RenderUtils;
 import fi.dy.masa.malilib.util.GuiUtils;
 import fi.dy.masa.malilib.util.StringUtils;
 import fi.dy.masa.malilib.util.data.Color4f;
@@ -39,29 +39,29 @@ public class WidgetColorIndicator extends WidgetBase
     protected boolean onMouseClickedImpl(MouseButtonEvent click, boolean doubleClick)
     {
         GuiColorEditorHSV gui = new GuiColorEditorHSV(this.config, null, GuiUtils.getCurrentScreen());
+        GuiBase.playMouseClick();
         GuiBase.openGui(gui);
         return true;
     }
 
     @Override
-    public void postRenderHovered(GuiContext ctx, int mouseX, int mouseY, boolean selected)
+    public void postRenderHovered(GuiContext ctx, boolean selected)
     {
-        super.postRenderHovered(ctx, mouseX, mouseY, selected);
-        RenderUtils.drawHoverText(ctx, mouseX, mouseY, this.hoverText);
+        super.postRenderHovered(ctx, selected);
+        ctx.drawHoverText(ctx.mouseX(), ctx.mouseY(), this.hoverText);
     }
 
     @Override
-    public void render(GuiContext ctx, int mouseX, int mouseY, boolean selected)
+    public void render(GuiContext ctx, boolean selected)
     {
-        super.render(ctx, mouseX, mouseY, selected);
+        super.render(ctx, selected);
         int x = this.getX();
         int y = this.getY();
-        int z = this.zLevel;
         int width = this.getWidth();
         int height = this.getHeight();
 
-        RenderUtils.drawRect(ctx, x    , y    , width    , height    , 0xFFFFFFFF);
-        RenderUtils.drawRect(ctx, x + 1, y + 1, width - 2, height - 2, 0xFF000000);
-        RenderUtils.drawRect(ctx, x + 2, y + 2, width - 4, height - 4, 0xFF000000 | this.config.getIntegerValue());
+        ctx.drawRect(x    , y    , width    , height    , 0xFFFFFFFF);
+        ctx.drawRect(x + 1, y + 1, width - 2, height - 2, 0xFF000000);
+        ctx.drawRect(x + 2, y + 2, width - 4, height - 4, 0xFF000000 | this.config.getIntegerValue());
     }
 }

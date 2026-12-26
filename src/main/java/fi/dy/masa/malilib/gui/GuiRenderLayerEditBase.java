@@ -2,7 +2,7 @@ package fi.dy.masa.malilib.gui;
 
 import fi.dy.masa.malilib.gui.button.ButtonBase;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
-import fi.dy.masa.malilib.gui.button.IButtonActionListener;
+import fi.dy.masa.malilib.gui.button.IButtonActionHandler;
 import fi.dy.masa.malilib.gui.interfaces.IGuiIcon;
 import fi.dy.masa.malilib.gui.interfaces.ISelectionListener;
 import fi.dy.masa.malilib.gui.interfaces.ITextFieldListener;
@@ -10,6 +10,7 @@ import fi.dy.masa.malilib.gui.widgets.WidgetCheckBox;
 import fi.dy.masa.malilib.gui.wrappers.TextFieldType;
 import fi.dy.masa.malilib.util.EntityUtils;
 import fi.dy.masa.malilib.util.LayerMode;
+import fi.dy.masa.malilib.util.input.InputUtils;
 import fi.dy.masa.malilib.util.input.ScanCodes;
 import fi.dy.masa.malilib.util.position.LayerRange;
 import fi.dy.masa.malilib.util.StringUtils;
@@ -137,28 +138,49 @@ public abstract class GuiRenderLayerEditBase extends GuiBase
     }
 
 	protected record ButtonListenerLayerEdit(Type type, LayerRange layerRange, GuiRenderLayerEditBase parent)
-			implements IButtonActionListener
+			implements IButtonActionHandler
 	{
 		@Override
-		public void actionPerformedWithButton(ButtonBase button, int mouseButton)
+		public boolean handleAction(ButtonBase button, int mouseButton)
 		{
+			if ((mouseButton < ScanCodes.OFFSET_MOUSE_LEFT || mouseButton > ScanCodes.OFFSET_MOUSE_RIGHT)) { return false; }
+
 			if (this.type == Type.MODE)
 			{
-				this.layerRange.setLayerMode((LayerMode) this.layerRange.getLayerMode().cycle(mouseButton == ScanCodes.OFFSET_MOUSE_LEFT));
+				// Reset with Middle click
+				if (mouseButton == ScanCodes.OFFSET_MOUSE_MIDDLE)
+				{
+					this.layerRange.setLayerMode(LayerMode.ALL);
+				}
+				else
+				{
+					this.layerRange.setLayerMode((LayerMode) this.layerRange.getLayerMode().cycle(mouseButton == ScanCodes.OFFSET_MOUSE_LEFT));
+				}
 			}
 			else if (this.type == Type.AXIS)
 			{
-				Direction.Axis axis = this.layerRange.getAxis();
-				int next = mouseButton == ScanCodes.OFFSET_MOUSE_LEFT ? ((axis.ordinal() + 1) % 3) : (axis.ordinal() == 0 ? 2 : axis.ordinal() - 1);
-				axis = Direction.Axis.values()[next % 3];
-				this.layerRange.setAxis(axis);
+				// Reset with Middle click
+				if (mouseButton == ScanCodes.OFFSET_MOUSE_MIDDLE)
+				{
+					this.layerRange.setAxis(Direction.Axis.Y);
+					this.parent().textField1.setValue(String.valueOf(this.layerRange.getCurrentLayerValue(false)));
+				}
+				else
+				{
+					Direction.Axis axis = this.layerRange.getAxis();
+					int next = mouseButton == ScanCodes.OFFSET_MOUSE_LEFT ? ((axis.ordinal() + 1) % 3) : (axis.ordinal() == 0 ? 2 : axis.ordinal() - 1);
+					axis = Direction.Axis.values()[next % 3];
+					this.layerRange.setAxis(axis);
+				}
 			}
 			else if (this.type == Type.SET_HERE && this.parent.mc.player != null)
 			{
+				if (mouseButton != ScanCodes.OFFSET_MOUSE_LEFT) { return false; }
 				this.layerRange.setToPosition(EntityUtils.getCameraEntity());
 			}
 
 			this.parent.initGui();
+			return true;
 		}
 
 		public enum Type
@@ -190,19 +212,20 @@ public abstract class GuiRenderLayerEditBase extends GuiBase
 	}
 
 	protected record ButtonListenerChangeValue(LayerMode mode, LayerRange layerRange, boolean isSecondLimit, GuiRenderLayerEditBase parent)
-			implements IButtonActionListener
+			implements IButtonActionHandler
 	{
 		@Override
-		public void actionPerformedWithButton(ButtonBase button, int mouseButton)
+		public boolean handleAction(ButtonBase button, int mouseButton)
 		{
+			if (!(mouseButton == ScanCodes.OFFSET_MOUSE_LEFT || mouseButton == ScanCodes.OFFSET_MOUSE_RIGHT)) { return false; }
 			int change = mouseButton == ScanCodes.OFFSET_MOUSE_RIGHT ? -1 : 1;
 
-			if (GuiBase.isShiftDown())
+			if (InputUtils.isShiftDown())
 			{
 				change *= 16;
 			}
 
-			if (GuiBase.isCtrlDown())
+			if (InputUtils.isCtrlDown())
 			{
 				change *= 64;
 			}
@@ -224,6 +247,14 @@ public abstract class GuiRenderLayerEditBase extends GuiBase
 			}
 
 			this.parent.updateTextFieldValues(this.layerRange);
+			return true;
+		}
+
+		@Override
+		public boolean handleScroll(ButtonBase button, double mouseX, double mouseY, double horizontalAmount, double verticalAmount)
+		{
+			int mouseButton = verticalAmount < 0 ? ScanCodes.OFFSET_MOUSE_RIGHT : ScanCodes.OFFSET_MOUSE_LEFT;
+			return this.handleAction(button, mouseButton);
 		}
 	}
 

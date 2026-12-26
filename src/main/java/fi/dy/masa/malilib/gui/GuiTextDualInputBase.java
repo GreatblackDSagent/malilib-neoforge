@@ -1,6 +1,8 @@
 package fi.dy.masa.malilib.gui;
 
 import javax.annotation.Nullable;
+
+import fi.dy.masa.malilib.gui.button.IButtonActionHandler;
 import org.jspecify.annotations.NonNull;
 
 import net.minecraft.client.gui.screens.Screen;
@@ -10,9 +12,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 
 import fi.dy.masa.malilib.gui.button.ButtonBase;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
-import fi.dy.masa.malilib.gui.button.IButtonActionListener;
 import fi.dy.masa.malilib.render.GuiContext;
-import fi.dy.masa.malilib.render.RenderUtils;
 import fi.dy.masa.malilib.util.MathUtils;
 import fi.dy.masa.malilib.util.StringUtils;
 import fi.dy.masa.malilib.util.input.ScanCodes;
@@ -67,6 +67,13 @@ public abstract class GuiTextDualInputBase extends GuiDialogBase
         x += this.createButton(x, y, ButtonType.OK) + 2;
         x += this.createButton(x, y, ButtonType.RESET) + 2;
         this.createButton(x, y, ButtonType.CANCEL);
+        this.mc.textInputManager().startTextInput(this.textField1);
+    }
+
+    @Override
+    protected void drawTitle(GuiContext ctx)
+    {
+//        this.drawStringWithShadow(ctx, this.title, this.dialogLeft + 10, this.dialogTop + 4, COLOR_WHITE);
     }
 
     protected int createButton(int x, int y, ButtonType type)
@@ -103,27 +110,26 @@ public abstract class GuiTextDualInputBase extends GuiDialogBase
     }
 
     @Override
-    public void drawContents(GuiContext ctx, int mouseX, int mouseY, float partialTicks)
+    public void drawScreenBackground(GuiContext ctx)
     {
         if (this.getParent() != null)
         {
-            this.getParent().extractRenderState(ctx.getGuiGraphics(), mouseX, mouseY, partialTicks);
+            this.getParent().extractRenderState(ctx.getGuiGraphics());
         }
 
 	    ctx.pose().pushMatrix();
         // 1.f
 	    ctx.pose().translate(0, 0);
 
-        RenderUtils.drawOutlinedBox(ctx, this.dialogLeft, this.dialogTop, this.dialogWidth, this.dialogHeight, 0xE0000000, COLOR_HORIZONTAL_BAR);
+        ctx.drawOutlinedBox(this.dialogLeft, this.dialogTop, this.dialogWidth, this.dialogHeight, 0xE0000000, COLOR_HORIZONTAL_BAR);
 
         // Draw the title
-        this.drawStringWithShadow(ctx, this.getTitleString(), this.dialogLeft + 10, this.dialogTop + 4, COLOR_WHITE);
+        ctx.drawStringWithShadow(this.getTitleString(), this.dialogLeft + 10, this.dialogTop + 4, COLOR_WHITE);
 
         //super.drawScreen(mouseX, mouseY, partialTicks);
-        this.textField1.extractRenderState(ctx.getGuiGraphics(), mouseX, mouseY, partialTicks);
-        this.textField2.extractRenderState(ctx.getGuiGraphics(), mouseX, mouseY, partialTicks);
+        this.textField1.extractRenderState(ctx.getGuiGraphics());
+        this.textField2.extractRenderState(ctx.getGuiGraphics());
 
-        this.drawButtons(ctx, mouseX, mouseY, partialTicks);
 	    ctx.pose().popMatrix();
     }
 
@@ -235,7 +241,7 @@ public abstract class GuiTextDualInputBase extends GuiDialogBase
 
     protected abstract boolean applyValues(String value1, String value2);
 
-    protected static class ButtonListener implements IButtonActionListener
+    protected static class ButtonListener implements IButtonActionHandler
     {
         private final GuiTextDualInputBase gui;
         private final ButtonType type;
@@ -247,19 +253,23 @@ public abstract class GuiTextDualInputBase extends GuiDialogBase
         }
 
         @Override
-        public void actionPerformedWithButton(ButtonBase button, int mouseButton)
+        public boolean handleAction(ButtonBase button, int mouseButton)
         {
+            if (mouseButton != ScanCodes.OFFSET_MOUSE_LEFT) return false;
+
             if (this.type == ButtonType.OK)
             {
                 // Only close the GUI if the value was successfully applied
                 if (this.gui.applyValues(this.gui.textField1.getValue(), this.gui.textField2.getValue()))
                 {
                     GuiBase.openGui(this.gui.getParent());
+                    return true;
                 }
             }
             else if (this.type == ButtonType.CANCEL)
             {
                 GuiBase.openGui(this.gui.getParent());
+                return true;
             }
             else if (this.type == ButtonType.RESET)
             {
@@ -267,7 +277,10 @@ public abstract class GuiTextDualInputBase extends GuiDialogBase
                 this.gui.textField2.setValue(this.gui.originalText2);
                 this.gui.textField1.setFocused(true);
                 this.gui.selectedBox = 1;
+                return true;
             }
+
+            return false;
         }
     }
 

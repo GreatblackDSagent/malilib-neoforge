@@ -1,6 +1,9 @@
 package fi.dy.masa.malilib.gui.widgets;
 
 import java.util.List;
+
+import fi.dy.masa.malilib.gui.button.IButtonActionHandler;
+import fi.dy.masa.malilib.util.input.ScanCodes;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import fi.dy.masa.malilib.config.IConfigLockedList;
@@ -10,11 +13,9 @@ import fi.dy.masa.malilib.gui.GuiTextFieldGeneric;
 import fi.dy.masa.malilib.gui.MaLiLibIcons;
 import fi.dy.masa.malilib.gui.button.ButtonBase;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
-import fi.dy.masa.malilib.gui.button.IButtonActionListener;
 import fi.dy.masa.malilib.gui.interfaces.IGuiIcon;
 import fi.dy.masa.malilib.gui.wrappers.TextFieldType;
 import fi.dy.masa.malilib.render.GuiContext;
-import fi.dy.masa.malilib.render.RenderUtils;
 import fi.dy.masa.malilib.util.StringUtils;
 
 public class WidgetLockedListEditEntry extends WidgetConfigOptionBase<String>
@@ -168,23 +169,23 @@ public class WidgetLockedListEditEntry extends WidgetConfigOptionBase<String>
     }
 
     @Override
-    public void render(GuiContext ctx, int mouseX, int mouseY, boolean selected)
+    public void render(GuiContext ctx, boolean selected)
     {
-//        super.render(ctx, mouseX, mouseY, selected);
+//        super.render(ctx, selected);
 
         if (this.isOdd)
         {
-            RenderUtils.drawRect(ctx, this.x, this.y, this.width, this.height, 0x20FFFFFF);
+            ctx.drawRect(this.x, this.y, this.width, this.height, 0x20FFFFFF);
         }
         // Draw a slightly lighter background for even entries
         else
         {
-            RenderUtils.drawRect(ctx, this.x, this.y, this.width, this.height, 0x30FFFFFF);
+            ctx.drawRect(this.x, this.y, this.width, this.height, 0x30FFFFFF);
         }
 
-        this.drawSubWidgets(ctx, mouseX, mouseY);
-        this.drawTextFields(ctx, mouseX, mouseY);
-        super.render(ctx, mouseX, mouseY, selected);
+        this.drawSubWidgets(ctx);
+        this.drawTextFields(ctx);
+        super.render(ctx, selected);
     }
 
     public static class ChangeListenerTextField extends ConfigOptionChangeListenerTextField
@@ -218,24 +219,33 @@ public class WidgetLockedListEditEntry extends WidgetConfigOptionBase<String>
         return false;
     }
 
-	private record ListenerResetConfig(ButtonGeneric buttonReset,
-	                                   WidgetLockedListEditEntry parent) implements IButtonActionListener
+	private record ListenerResetConfig(ButtonGeneric buttonReset, WidgetLockedListEditEntry parent) implements IButtonActionHandler
 	{
 		@Override
-		public void actionPerformedWithButton(ButtonBase button, int mouseButton)
+		public boolean handleAction(ButtonBase button, int mouseButton)
 		{
-			this.parent.textField.textField().setValue(this.parent.defaultValue.getDisplayName());
-			this.buttonReset.setEnabled(this.parent.textField.textField().getValue().equals(this.parent.defaultValue.getStringValue()) == false && this.parent.textField.textField().getValue().equals(this.parent.defaultValue.getDisplayName()) == false);
+            if (mouseButton != ScanCodes.OFFSET_MOUSE_LEFT) { return false; }
+
+            if (this.parent.textField != null)
+            {
+                this.parent.textField.textField().setValue(this.parent.defaultValue.getDisplayName());
+                this.buttonReset.setEnabled(this.parent.textField.textField().getValue().equals(this.parent.defaultValue.getStringValue()) == false && this.parent.textField.textField().getValue().equals(this.parent.defaultValue.getDisplayName()) == false);
+                return true;
+            }
+
+            return false;
 		}
 	}
 
-	private record ListenerListActions(ButtonType type,
-	                                   WidgetLockedListEditEntry parent) implements IButtonActionListener
+	private record ListenerListActions(ButtonType type, WidgetLockedListEditEntry parent) implements IButtonActionHandler
 	{
 		@Override
-		public void actionPerformedWithButton(ButtonBase button, int mouseButton)
+		public boolean handleAction(ButtonBase button, int mouseButton)
 		{
+            if (mouseButton != ScanCodes.OFFSET_MOUSE_LEFT) { return false; }
+
 			this.parent.moveEntry(this.type == ButtonType.MOVE_DOWN);
+            return true;
 		}
 	}
 

@@ -8,7 +8,7 @@ import javax.annotation.Nullable;
 import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
 
-import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.cursor.CursorType;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -17,15 +17,17 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.PreeditEvent;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Util;
+import net.minecraft.sounds.SoundEvents;
 
 import fi.dy.masa.malilib.config.IConfigBase;
 import fi.dy.masa.malilib.gui.Message.MessageType;
 import fi.dy.masa.malilib.gui.button.ButtonBase;
-import fi.dy.masa.malilib.gui.button.IButtonActionListener;
+import fi.dy.masa.malilib.gui.button.IButtonActionHandler;
 import fi.dy.masa.malilib.gui.interfaces.IMessageConsumer;
 import fi.dy.masa.malilib.gui.interfaces.ITextFieldListener;
 import fi.dy.masa.malilib.gui.interfaces.ITextFieldMultiLineListener;
@@ -34,10 +36,11 @@ import fi.dy.masa.malilib.gui.widgets.WidgetLabel;
 import fi.dy.masa.malilib.gui.wrappers.TextFieldMultiLineWrapper;
 import fi.dy.masa.malilib.gui.wrappers.TextFieldType;
 import fi.dy.masa.malilib.gui.wrappers.TextFieldWrapper;
+import fi.dy.masa.malilib.interfaces.IHoverable;
 import fi.dy.masa.malilib.interfaces.IStringConsumer;
 import fi.dy.masa.malilib.render.GuiContext;
 import fi.dy.masa.malilib.render.MessageRenderer;
-import fi.dy.masa.malilib.render.RenderUtils;
+import fi.dy.masa.malilib.util.input.InputUtils;
 import fi.dy.masa.malilib.util.input.ScanCodes;
 
 public abstract class GuiBase extends Screen implements IMessageConsumer, IStringConsumer
@@ -80,13 +83,11 @@ public abstract class GuiBase extends Screen implements IMessageConsumer, IStrin
     public final Minecraft mc = Minecraft.getInstance();
     public final Font font = this.mc.font;
     public final int fontHeight = this.font.lineHeight;
-    private final List<ButtonBase> buttons = new ArrayList<>();
-    private final List<WidgetBase> widgets = new ArrayList<>();
-    private final List<TextFieldWrapper<? extends GuiTextFieldGeneric>> textFields = new ArrayList<>();
-    private final List<TextFieldMultiLineWrapper<? extends GuiTextFieldMultiLine>> textFieldsMultiLine = new ArrayList<>();
+    protected final List<WidgetBase> widgets = new ArrayList<>();
     private final MessageRenderer messageRenderer = new MessageRenderer(0xDD000000, COLOR_HORIZONTAL_BAR);
     private long openTime;
-    protected WidgetBase hoveredWidget = null;
+    @Nullable
+    protected WidgetBase focusedWidget = null;
     protected String title = "";
     protected boolean useTitleHierarchy = true;
     private int keyInputCount;
@@ -196,28 +197,33 @@ public abstract class GuiBase extends Screen implements IMessageConsumer, IStrin
     }
 
     @Override
-    public void extractRenderState(@NotNull GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float partialTicks)
+    public void extractRenderState(@NotNull GuiGraphicsExtractor extractor)
     {
-		GuiContext ctx = GuiContext.fromGuiGraphics(drawContext);
-	    ctx.nextStratum();
+		GuiContext ctx = GuiContext.fromGuiGraphics(extractor);
+//        float partialTicks = extractor.deltaTracker().getGameTimeDeltaPartialTick(false);
+
+        ctx.nextStratum();
 
         // Draw Background / Title
-        this.drawScreenBackground(ctx, mouseX, mouseY);
-        this.drawTitle(ctx, mouseX, mouseY, partialTicks);
+        this.drawScreenBackground(ctx);
+        this.drawTitle(ctx);
 
         // Draw base widgets
-        this.drawWidgets(ctx, mouseX, mouseY);
-        this.drawButtons(ctx, mouseX, mouseY, partialTicks);
-        this.drawContents(ctx, mouseX, mouseY, partialTicks);
-        this.drawTextFields(ctx, mouseX, mouseY);
-        this.drawTextFieldsMultiLine(ctx, mouseX, mouseY);
-        this.drawHoveredWidget(ctx, mouseX, mouseY);
-        this.drawButtonHoverTexts(ctx, mouseX, mouseY, partialTicks);
+        this.drawWidgets(ctx);
+        this.drawContents(ctx);
+        this.drawHoveredWidget(ctx);
+        this.drawHoverTexts(ctx);
         this.drawGuiMessages(ctx);
+
+        if (extractor.pendingCursor == CursorType.DEFAULT) extractor.pendingCursor = ctx.pendingCursor;
+        if (extractor.deferredTooltip == null) extractor.deferredTooltip = ctx.deferredTooltip;
+        if (extractor.hoveredTextStyle == null) extractor.hoveredTextStyle = ctx.hoveredTextStyle;
+        if (extractor.clickableTextStyle == null) extractor.clickableTextStyle = ctx.clickableTextStyle;
+        if (extractor.preeditOverlay == null) extractor.preeditOverlay = ctx.preeditOverlay;
     }
 
     @Override
-    public void extractBackground(@NotNull GuiGraphicsExtractor context, int mouseX, int mouseY, float deltaTicks)
+    public void extractBackground(@NotNull GuiGraphicsExtractor extractor)
     {
         // NO BLUR / MASKING
     }
@@ -225,6 +231,15 @@ public abstract class GuiBase extends Screen implements IMessageConsumer, IStrin
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount)
     {
+        // Handle focussed widget first
+        if (this.focusedWidget != null )
+        {
+            if (this.focusedWidget.onMouseScrolled(mouseX,  mouseY, horizontalAmount, verticalAmount))
+            {
+                return true;
+            }
+        }
+
         if (this.mouseWheelHorizontalDeltaSum != 0.0 &&
             Math.signum(horizontalAmount) != Math.signum(this.mouseWheelHorizontalDeltaSum))
         {
@@ -313,6 +328,17 @@ public abstract class GuiBase extends Screen implements IMessageConsumer, IStrin
     }
 
     @Override
+    public boolean keyReleased(@NotNull KeyEvent input)
+    {
+        if (this.onKeyReleased(input))
+        {
+            return true;
+        }
+
+        return super.keyReleased(input);
+    }
+
+    @Override
     public boolean charTyped(@NotNull CharacterEvent input)
     {
         // This is an ugly fix for the issue that the key press from the hotkey that
@@ -334,34 +360,41 @@ public abstract class GuiBase extends Screen implements IMessageConsumer, IStrin
         return super.charTyped(input);
     }
 
+    @Override
+    public boolean preeditUpdated(PreeditEvent event)
+    {
+        if (this.onPreeditUpdated(event))
+        {
+            return true;
+        }
+
+        return super.preeditUpdated(event);
+    }
+
     public boolean onMouseClicked(MouseButtonEvent click, boolean doubleClick)
     {
-        for (ButtonBase button : this.buttons)
+        // Handle focussed widget first
+        if (this.focusedWidget != null)
         {
-            if (button.onMouseClicked(click, doubleClick))
+            if (this.focusedWidget.onMouseClicked(click, doubleClick))
             {
-                // Don't call super if the button press got handled
                 return true;
             }
         }
 
         boolean handled = false;
 
-        for (TextFieldWrapper<?> entry : this.textFields)
-        {
-            if (entry.mouseClicked(click, doubleClick))
-            {
-                // Don't call super if the button press got handled
-                handled = true;
-            }
-        }
-
         if (handled == false)
         {
-            for (TextFieldMultiLineWrapper<? extends GuiTextFieldMultiLine> entry : this.textFieldsMultiLine)
+            for (WidgetBase widget : this.widgets.stream().toList())
             {
-                if (entry.mouseClicked(click, doubleClick))
+                if (widget.onMouseClicked(click, doubleClick))
                 {
+                    if (widget.isMouseOver((int) click.x(), (int) click.y()) && this.widgets.contains(widget))
+                    {
+                        this.setFocusedWidget(widget);
+                    }
+
                     // Don't call super if the button press got handled
                     handled = true;
                 }
@@ -370,15 +403,7 @@ public abstract class GuiBase extends Screen implements IMessageConsumer, IStrin
 
         if (handled == false)
         {
-            for (WidgetBase widget : this.widgets)
-            {
-                if (widget.isMouseOver((int) click.x(), (int) click.y()) && widget.onMouseClicked(click, doubleClick))
-                {
-                    // Don't call super if the button press got handled
-                    handled = true;
-                    break;
-                }
-            }
+            this.clearFocusedWidget();
         }
 
         return handled;
@@ -386,7 +411,7 @@ public abstract class GuiBase extends Screen implements IMessageConsumer, IStrin
 
     public boolean onMouseReleased(MouseButtonEvent click)
     {
-		for (WidgetBase widget : this.widgets)
+		for (WidgetBase widget : this.widgets.stream().toList())
         {
             widget.onMouseReleased(click);
         }
@@ -396,38 +421,11 @@ public abstract class GuiBase extends Screen implements IMessageConsumer, IStrin
 
     public boolean onMouseDragged(@NonNull MouseButtonEvent click, double dragXAmount, double dragYAmount)
     {
-        for (ButtonBase button : this.buttons)
+        // Handle focussed widget first
+        if (this.focusedWidget != null)
         {
-            if (button.onMouseDragged(click, dragXAmount, dragYAmount))
+            if (this.focusedWidget.onMouseDragged(click, dragXAmount, dragYAmount))
             {
-                // Don't call super if the button press got handled
-                return true;
-            }
-        }
-
-        for (TextFieldWrapper<? extends GuiTextFieldGeneric> entry : this.textFields)
-        {
-            if (entry.onMouseDragged(click, dragXAmount, dragYAmount))
-            {
-                // Don't call super if the button press got handled
-                return true;
-            }
-        }
-
-        for (TextFieldMultiLineWrapper<? extends GuiTextFieldMultiLine> entry : this.textFieldsMultiLine)
-        {
-            if (entry.onMouseDragged(click, dragXAmount, dragYAmount))
-            {
-                // Don't call super if the button press got handled
-                return true;
-            }
-        }
-
-        for (WidgetBase widget : this.widgets)
-        {
-            if (widget.onMouseDragged(click, dragXAmount, dragYAmount))
-            {
-                // Don't call super if the action got handled
                 return true;
             }
         }
@@ -442,34 +440,7 @@ public abstract class GuiBase extends Screen implements IMessageConsumer, IStrin
 
     public boolean onMouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount)
     {
-        for (ButtonBase button : this.buttons)
-        {
-            if (button.onMouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount))
-            {
-                // Don't call super if the button press got handled
-                return true;
-            }
-        }
-
-        for (TextFieldWrapper<? extends GuiTextFieldGeneric> entry : this.textFields)
-        {
-            if (entry.onMouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount))
-            {
-                // Don't call super if the button press got handled
-                return true;
-            }
-        }
-
-        for (TextFieldMultiLineWrapper<? extends GuiTextFieldMultiLine> entry : this.textFieldsMultiLine)
-        {
-            if (entry.onMouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount))
-            {
-                // Don't call super if the button press got handled
-                return true;
-            }
-        }
-
-        for (WidgetBase widget : this.widgets)
+        for (WidgetBase widget : this.widgets.stream().toList())
         {
             if (widget.onMouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount))
             {
@@ -484,57 +455,28 @@ public abstract class GuiBase extends Screen implements IMessageConsumer, IStrin
     public boolean onKeyTyped(KeyEvent input)
     {
         boolean handled = false;
-        int selected = -1;
-        int selectedMultiLine = -1;
 
-        for (int i = 0; i < this.textFields.size(); ++i)
+        if (this.focusedWidget instanceof TextFieldWrapper<?> wrapper)
         {
-            TextFieldWrapper<?> entry = this.textFields.get(i);
-
-            if (entry.isFocused())
+            if (input.key() == ScanCodes.SCAN_TAB)
             {
-                if (input.key() == ScanCodes.SCAN_TAB)
+                List<WidgetBase> textFields = this.widgets.stream().filter(it -> it instanceof TextFieldWrapper<?> || it instanceof TextFieldMultiLineWrapper<?>).toList();
+                int index = textFields.indexOf(wrapper);
+                int direction = InputUtils.isShiftDown() ? -1 : 1;
+                int nextIndex = (index + direction) % textFields.size();
+
+                if (nextIndex == -1)
                 {
-                    entry.setFocused(false);
-                    selected = i;
-                }
-                else
-                {
-                    entry.onKeyTyped(input);
+                    nextIndex = textFields.size() - 1;
                 }
 
-                handled = input.key() != ScanCodes.SCAN_ESCAPE;
-                break;
+                this.focusedWidget = textFields.get(nextIndex);
             }
         }
 
         if (handled == false)
         {
-            for (int i = 0; i < this.textFieldsMultiLine.size(); ++i)
-            {
-                TextFieldMultiLineWrapper<? extends GuiTextFieldMultiLine> entry = this.textFieldsMultiLine.get(i);
-
-                if (entry.isFocused())
-                {
-                    if (input.key() == ScanCodes.SCAN_TAB)
-                    {
-                        entry.setFocused(false);
-                        selectedMultiLine = i;
-                    }
-                    else
-                    {
-                        entry.onKeyTyped(input);
-                    }
-
-                    handled = input.key() != ScanCodes.SCAN_ESCAPE;
-                    break;
-                }
-            }
-        }
-
-        if (handled == false)
-        {
-            for (WidgetBase widget : this.widgets)
+            for (WidgetBase widget : this.widgets.stream().toList())
             {
                 if (widget.onKeyTyped(input))
                 {
@@ -555,65 +497,30 @@ public abstract class GuiBase extends Screen implements IMessageConsumer, IStrin
             }
         }
 
-        if (selected >= 0)
-        {
-            if (input.hasShiftDown())
-            {
-                selected = selected > 0 ? selected - 1 : this.textFields.size() - 1;
-            }
-            else
-            {
-                selected = (selected + 1) % this.textFields.size();
-            }
-
-            this.textFields.get(selected).setFocused(true);
-        }
-
-        if (selectedMultiLine >= 0)
-        {
-            if (input.hasShiftDown())
-            {
-                selectedMultiLine = selectedMultiLine > 0 ? selectedMultiLine - 1 : this.textFieldsMultiLine.size() - 1;
-            }
-            else
-            {
-                selectedMultiLine = (selectedMultiLine + 1) % this.textFieldsMultiLine.size();
-            }
-
-            this.textFieldsMultiLine.get(selectedMultiLine).setFocused(true);
-        }
-
         return handled;
+    }
+
+    public boolean onKeyReleased(KeyEvent input)
+    {
+	    for (WidgetBase widget : this.widgets.stream().toList())
+        {
+		    if (widget.onKeyReleased(input))
+            {
+			    // Don't call super if the button press got handled
+			    return true;
+		    }
+	    }
+
+	    return false;
     }
 
     public boolean onCharTyped(CharacterEvent input)
     {
         boolean handled = false;
 
-        for (TextFieldWrapper<?> entry : this.textFields)
-        {
-            if (entry.onCharTyped(input))
-            {
-                handled = true;
-                break;
-            }
-        }
-
         if (handled == false)
         {
-            for (TextFieldMultiLineWrapper<? extends GuiTextFieldMultiLine> entry : this.textFieldsMultiLine)
-            {
-                if (entry.onCharTyped(input))
-                {
-                    handled = true;
-                    break;
-                }
-            }
-        }
-
-        if (handled == false)
-        {
-            for (WidgetBase widget : this.widgets)
+            for (WidgetBase widget : this.widgets.stream().toList())
             {
                 if (widget.onCharTyped(input))
                 {
@@ -625,6 +532,19 @@ public abstract class GuiBase extends Screen implements IMessageConsumer, IStrin
         }
 
         return handled;
+    }
+
+    public boolean onPreeditUpdated(PreeditEvent event)
+    {
+        for (WidgetBase widget : this.widgets.stream().toList())
+        {
+            if (widget.onPreeditUpdated(event))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     @Override
@@ -660,11 +580,10 @@ public abstract class GuiBase extends Screen implements IMessageConsumer, IStrin
         this.messageRenderer.drawMessages(ctx, this.width / 2, this.height / 2);
     }
 
-    public <T extends ButtonBase> T addButton(T button, IButtonActionListener listener)
+    public <T extends ButtonBase> T addButton(T button, @Nullable IButtonActionHandler listener)
     {
         button.setActionListener(listener);
-        this.buttons.add(button);
-        return button;
+        return this.addWidget(button);
     }
 
     /**
@@ -685,15 +604,13 @@ public abstract class GuiBase extends Screen implements IMessageConsumer, IStrin
     public <T extends GuiTextFieldGeneric> TextFieldWrapper<T> addTextField(T textField, @Nullable ITextFieldListener<T> listener, TextFieldType type)
     {
         TextFieldWrapper<T> wrapper = new TextFieldWrapper<>(textField, listener, type);
-        this.textFields.add(wrapper);
-        return wrapper;
+        return this.addWidget(wrapper);
     }
 
     public <T extends GuiTextFieldMultiLine> TextFieldMultiLineWrapper<T> addTextFieldMultiLine(T textField, int lines, @Nullable ITextFieldMultiLineListener<T> listener)
     {
         TextFieldMultiLineWrapper<T> wrapper = new TextFieldMultiLineWrapper<>(textField, lines, listener);
-        this.textFieldsMultiLine.add(wrapper);
-        return wrapper;
+        return this.addWidget(wrapper);
     }
 
     public <T extends WidgetBase> T addWidget(T widget)
@@ -728,6 +645,12 @@ public abstract class GuiBase extends Screen implements IMessageConsumer, IStrin
         if (widget != null && this.widgets.contains(widget))
         {
             this.widgets.remove(widget);
+
+            if (widget == this.focusedWidget)
+            {
+                this.clearFocusedWidget();
+            }
+
             return true;
         }
 
@@ -737,41 +660,23 @@ public abstract class GuiBase extends Screen implements IMessageConsumer, IStrin
     protected void clearElements()
     {
         this.clearWidgets();
-        this.clearButtons();
-        this.clearTextFields();
-        this.clearTextFieldsMultiLine();
     }
 
+    @Override
     protected void clearWidgets()
     {
         this.widgets.clear();
-    }
-
-    protected void clearButtons()
-    {
-        this.buttons.clear();
-    }
-
-    protected void clearTextFields()
-    {
-        this.textFields.clear();
-    }
-
-    protected void clearTextFieldsMultiLine()
-    {
-        this.textFieldsMultiLine.clear();
+        this.clearFocusedWidget();
     }
 
     /**
-     * Draw's an Screen Tooltip Background
+     * Draw a Screen Tooltip Background
      * @param ctx ()
-     * @param mouseX ()
-     * @param mouseY ()
      */
-    protected void drawScreenBackground(GuiContext ctx, int mouseX, int mouseY)
+    protected void drawScreenBackground(GuiContext ctx)
     {
         // Draw the dark background
-        RenderUtils.drawRect(ctx, 0, 0, this.width, this.height, TOOLTIP_BACKGROUND);
+        ctx.drawRect(0, 0, this.width, this.height, TOOLTIP_BACKGROUND);
     }
 
     /**
@@ -796,69 +701,72 @@ public abstract class GuiBase extends Screen implements IMessageConsumer, IStrin
         super.extractMenuBackground(ctx.getGuiGraphics(), topX, topY, width, height);
     }
 
-    protected void drawTitle(GuiContext ctx, int mouseX, int mouseY, float partialTicks)
+    protected void drawTitle(GuiContext ctx)
     {
-        this.drawString(ctx, this.getTitleString(), LEFT, TOP, COLOR_WHITE);
+        ctx.drawString(this.getTitleString(), LEFT, TOP, COLOR_WHITE);
     }
 
-    protected void drawContents(GuiContext ctx, int mouseX, int mouseY, float partialTicks)
+    protected void drawContents(GuiContext ctx)
     {
     }
 
-    protected void drawButtons(GuiContext ctx, int mouseX, int mouseY, float partialTicks)
+    /**
+     * @implSpec No longer used
+     */
+    @Deprecated
+    protected void drawButtons(GuiContext ctx)
     {
-        for (ButtonBase button : this.buttons)
+        for (WidgetBase widget : this.widgets.stream().toList())
         {
-            button.render(ctx, mouseX, mouseY, button.isMouseOver());
-        }
-    }
-
-    protected void drawTextFields(GuiContext ctx, int mouseX, int mouseY)
-    {
-        for (TextFieldWrapper<?> entry : this.textFields)
-        {
-            entry.draw(ctx, mouseX, mouseY);
-        }
-    }
-
-    protected void drawTextFieldsMultiLine(GuiContext ctx, int mouseX, int mouseY)
-    {
-        for (TextFieldMultiLineWrapper<? extends GuiTextFieldMultiLine> entry : this.textFieldsMultiLine)
-        {
-            entry.draw(ctx, mouseX, mouseY);
-        }
-    }
-
-    protected void drawWidgets(GuiContext ctx, int mouseX, int mouseY)
-    {
-        this.hoveredWidget = null;
-
-        if (this.widgets.isEmpty() == false)
-        {
-            for (WidgetBase widget : this.widgets)
+            if (widget instanceof ButtonBase)
             {
-                widget.render(ctx, mouseX, mouseY, false);
-
-                if (widget.isMouseOver(mouseX, mouseY))
-                {
-                    this.hoveredWidget = widget;
-                }
+                widget.render(ctx, widget.isMouseOver(ctx.mouseX(), ctx.mouseY()));
             }
         }
     }
 
-    protected void drawButtonHoverTexts(GuiContext ctx, int mouseX, int mouseY, float partialTicks)
+    protected void drawWidgets(GuiContext ctx)
+    {
+        if (this.widgets.isEmpty() == false)
+        {
+            for (WidgetBase widget : this.widgets.stream().toList())
+            {
+                widget.render(ctx, isSelected(widget));
+            }
+        }
+    }
+
+    public boolean isSelected(WidgetBase widget)
+    {
+        return this.focusedWidget != null && this.focusedWidget.equals(widget);
+    }
+
+    protected void drawHoverTexts(GuiContext ctx)
     {
         if (this.shouldRenderHoverStuff() == false)
         {
             return;
         }
 
-        for (ButtonBase button : this.buttons)
+        if (this.focusedWidget != null)
         {
-            if (button.hasHoverText() && button.isMouseOver())
+            this.focusedWidget.render(ctx, true);
+            this.focusedWidget.postRenderHovered(ctx, true);
+        }
+
+        for (WidgetBase widget : this.widgets.stream().toList())
+        {
+            if (widget instanceof IHoverable hoverable)
             {
-                RenderUtils.drawHoverText(ctx, mouseX, mouseY, button.getHoverStrings());
+                if (hoverable.hasHoverText(ctx.mouseX(), ctx.mouseY()) && widget.isMouseOver(ctx.mouseX(), ctx.mouseY()))
+                {
+                    ctx.drawHoverText(ctx.mouseX(), ctx.mouseY(), hoverable.getHoverStrings(ctx.mouseX(), ctx.mouseY()));
+                }
+            }
+
+            if (widget.isMouseOver(ctx.mouseX(), ctx.mouseY()))
+            {
+                widget.postRenderHovered(ctx, widget == this.focusedWidget);
             }
         }
     }
@@ -868,17 +776,53 @@ public abstract class GuiBase extends Screen implements IMessageConsumer, IStrin
         return this.mc.gui.screen() == this;
     }
 
-    protected void drawHoveredWidget(GuiContext ctx, int mouseX, int mouseY)
+    protected void drawHoveredWidget(GuiContext ctx)
     {
         if (this.shouldRenderHoverStuff() == false)
         {
             return;
         }
 
-        if (this.hoveredWidget != null)
+        if (this.focusedWidget != null )
         {
-            this.hoveredWidget.postRenderHovered(ctx, mouseX, mouseY, false);
+            this.focusedWidget.postRenderHovered(ctx, false);
         }
+    }
+
+    public void setFocusedWidget(WidgetBase widget)
+    {
+        if (this.focusedWidget != widget)
+        {
+            if (this.focusedWidget != null)
+            {
+                this.focusedWidget.setFocused(false);
+            }
+
+            // Don't set a widget as focused if it's been removed from the widgets
+            if (this.widgets.contains(widget))
+            {
+                this.focusedWidget = widget;
+
+                if (this.focusedWidget != null)
+                {
+                    this.focusedWidget.setFocused(true);
+                }
+            }
+            else
+            {
+                this.focusedWidget = null;
+            }
+        }
+    }
+
+    public @Nullable WidgetBase getFocusedWidget()
+    {
+        return this.focusedWidget;
+    }
+
+    public void clearFocusedWidget()
+    {
+        this.setFocusedWidget(null);
     }
 
     public static boolean isMouseOver(int mouseX, int mouseY, int x, int y, int width, int height)
@@ -886,16 +830,27 @@ public abstract class GuiBase extends Screen implements IMessageConsumer, IStrin
         return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
     }
 
+    /**
+     * @implNote Utilize {@link GuiContext} when possible
+     */
     public int getStringWidth(String text)
     {
         return this.font.width(text);
     }
 
+    /**
+     * @implNote Utilize {@link GuiContext} when possible
+     */
+    @Deprecated
     public void drawString(GuiContext ctx, String text, int x, int y, int color)
     {
-	    ctx.text(ctx.fontRenderer(), text, x, y, color, false);
+        ctx.text(ctx.fontRenderer(), text, x, y, color, false);
     }
 
+    /**
+     * @implNote Utilize {@link GuiContext} when possible
+     */
+    @Deprecated
     public void drawStringWithShadow(GuiContext ctx, String text, int x, int y, int color)
     {
         ctx.text(ctx.fontRenderer(), text, x, y, color, true);
@@ -918,24 +873,38 @@ public abstract class GuiBase extends Screen implements IMessageConsumer, IStrin
         Minecraft.getInstance().gui.setScreen(gui);
     }
 
+    /**
+     * Plays the audible "Mouse Click" sound when an action is handled
+     */
+    public static void playMouseClick()
+    {
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
+    }
+
+    /**
+     * @implNote See {@link InputUtils}
+     */
+    @Deprecated
 	public static boolean isShiftDown()
 	{
-		return InputConstants.isKeyDown(ScanCodes.SCAN_LEFT_SHIFT)
-                || InputConstants.isKeyDown(ScanCodes.SCAN_RIGHT_SHIFT);
+		return InputUtils.isShiftDown();
 	}
 
+    /**
+     * @implNote See {@link InputUtils}
+     */
+    @Deprecated
 	public static boolean isCtrlDown()
 	{
-		return Util.getPlatform() == Util.OS.OSX
-			   ? InputConstants.isKeyDown(ScanCodes.SCAN_LEFT_GUI)
-					   || InputConstants.isKeyDown(ScanCodes.SCAN_RIGHT_GUI)
-			   : InputConstants.isKeyDown(ScanCodes.SCAN_LEFT_CONTROL)
-					   || InputConstants.isKeyDown(ScanCodes.SCAN_RIGHT_CONTROL);
+		return InputUtils.isCtrlDown();
 	}
 
+    /**
+     * @implNote See {@link InputUtils}
+     */
+    @Deprecated
 	public static boolean isAltDown()
 	{
-		return InputConstants.isKeyDown(ScanCodes.SCAN_LEFT_ALT)
-                || InputConstants.isKeyDown(ScanCodes.SCAN_RIGHT_ALT);
+        return InputUtils.isAltDown();
 	}
 }

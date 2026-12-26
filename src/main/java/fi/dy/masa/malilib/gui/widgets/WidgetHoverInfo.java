@@ -2,11 +2,12 @@ package fi.dy.masa.malilib.gui.widgets;
 
 import java.util.ArrayList;
 import java.util.List;
+
+import fi.dy.masa.malilib.interfaces.IHoverable;
 import fi.dy.masa.malilib.render.GuiContext;
-import fi.dy.masa.malilib.render.RenderUtils;
 import fi.dy.masa.malilib.util.StringUtils;
 
-public class WidgetHoverInfo extends WidgetBase
+public class WidgetHoverInfo extends WidgetBase implements IHoverable
 {
     protected final List<String> lines = new ArrayList<>();
 
@@ -52,15 +53,20 @@ public class WidgetHoverInfo extends WidgetBase
     }
 
     @Override
-    public void render(GuiContext ctx, int mouseX, int mouseY, boolean selected)
+    public void render(GuiContext ctx, boolean selected)
     {
-        super.render(ctx, mouseX, mouseY, selected);
+        super.render(ctx, selected);
     }
 
     @Override
-    public void postRenderHovered(GuiContext ctx, int mouseX, int mouseY, boolean selected)
+    public void postRenderHovered(GuiContext ctx, boolean selected)
     {
-        super.postRenderHovered(ctx, mouseX, mouseY, selected);
-        RenderUtils.drawHoverText(ctx, mouseX, mouseY, this.lines);
+        super.postRenderHovered(ctx, selected);
+        ctx.drawHoverText(ctx.mouseX(), ctx.mouseY(), this.lines);
+    }
+
+    @Override
+    public List<String> getHoverStrings(int mouseX, int mouseY) {
+        return this.lines;
     }
 }

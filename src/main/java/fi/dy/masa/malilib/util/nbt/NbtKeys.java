@@ -46,6 +46,8 @@ public class NbtKeys
     public static final String COOK_TIME_TOTAL     = "cooking_total_time";
     public static final String BURN_TIME           = "lit_time_remaining";
     public static final String BURN_TIME_TOTAL     = "lit_total_time";
+    public static final String COUNTDOWN           = "countdown";
+    public static final String ENTITY_DATA         = "entity_data";     // Bees, etc
 
     // Entity
     public static final String AGE                 = "Age";
@@ -94,6 +96,7 @@ public class NbtKeys
     public static final String CUSTOM_NAME         = "CustomName";
     public static final String HEALTH              = "Health";
     public static final String OWNER               = "Owner";
+    public static final String OWNER_2             = "owner";       // Vex
     public static final String AS_SMALL            = "Small";       // ArmorStandEntity
     public static final String AS_SHOW_ARMS        = "ShowArms";
     public static final String AS_DISABLED_SLOTS   = "DisabledSlots";
@@ -107,7 +110,9 @@ public class NbtKeys
     public static final String ZOMBIE_CONVERSION   = "ConversionTime";
     public static final String CONVERSION_PLAYER   = "ConversionPlayer";
     public static final String DROWNED_CONVERSION  = "DrownedConversionTime";
-    public static final String IN_WATER            = "InWaterTime";
+    public static final String FROSTBITE_CONVERSION= "FrostbiteConversionTime";
+    public static final String IN_WATER_TIME       = "InWaterTime";
+    public static final String FREEZING_TIME       = "FreezingTime";
     public static final String STRAY_CONVERSION    = "StrayConversionTime";
     public static final String LEASH               = "leash";
     public static final String MAIN_GENE           = "MainGene";
@@ -158,6 +163,19 @@ public class NbtKeys
     public static final String RIGHT_SHOULDER      = "ShoulderEntityRight";
 	public static final String NEXT_WEATHER_AGE	   = "next_weather_age";
 	public static final String WEATHER_STATE	   = "weather_state";
+    public static final String AGE_LOCKED	       = "AgeLocked";
+    public static final String CAN_PICKUP_LOOT     = "CanPickUpLoot";
+    public static final String IMMUNE_TO_ZOMBIFY   = "IsImmuneToZombification";     // Piglin / Hoglin
+    public static final String TIME_IN_OVERWORLD   = "TimeInOverworld";
+    public static final String IS_BABY             = "IsBaby";
+    public static final String CANT_HUNT           = "CannotHunt";
+    public static final String DRAGON_PHASE        = "DragonPhase";
+    public static final String DRAGON_DEATH_TIME   = "DragonDeathTime";
+    public static final String SITTING_DMG_RECEIVED= "sitting_damage_received";
+    public static final String HIVE_POS            = "hive_pos";        // Bee
+    public static final String NO_HIVE_TICKS       = "CannotEnterHiveTicks";
+    public static final String STEW_EFFECTS        = "stew_effects";    // Mooshroom
+    public static final String SCREAMING_GOAT      = "IsScreamingGoat";
 
 	// Other/Outdated Tags (There are tons more not listed)
     public static final String OLD_ID              = "Id";

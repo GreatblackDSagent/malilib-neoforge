@@ -4,15 +4,16 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.annotation.Nullable;
 
+import fi.dy.masa.malilib.gui.button.IButtonActionHandler;
+import fi.dy.masa.malilib.interfaces.IHoverable;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 
 import fi.dy.masa.malilib.gui.button.ButtonBase;
-import fi.dy.masa.malilib.gui.button.IButtonActionListener;
 import fi.dy.masa.malilib.render.GuiContext;
 
-public abstract class WidgetContainer extends WidgetBase
+public abstract class WidgetContainer extends WidgetBase implements IHoverable
 {
     protected final List<WidgetBase> subWidgets = new ArrayList<>();
     @Nullable protected WidgetBase hoveredSubWidget = null;
@@ -25,19 +26,17 @@ public abstract class WidgetContainer extends WidgetBase
     protected <T extends WidgetBase> T addWidget(T widget)
     {
         this.subWidgets.add(widget);
-
         return widget;
     }
 
-    protected <T extends ButtonBase> T addButton(T button, IButtonActionListener listener)
+    protected <T extends ButtonBase> T addButton(T button, @Nullable IButtonActionHandler listener)
     {
         button.setActionListener(listener);
-        this.addWidget(button);
-
-        return button;
+        return this.addWidget(button);
     }
 
-    protected void addLabel(int x, int y, int width, int height, int textColor, String... lines)
+    @Nullable
+    protected WidgetLabel addLabel(int x, int y, int width, int height, int textColor, String... lines)
     {
         if (lines != null && lines.length >= 1)
         {
@@ -49,9 +48,10 @@ public abstract class WidgetContainer extends WidgetBase
                 }
             }
 
-            WidgetLabel label = new WidgetLabel(x, y, width, height, textColor, lines);
-            this.addWidget(label);
+            return this.addWidget(new WidgetLabel(x, y, width, height, textColor, lines));
         }
+
+        return null;
     }
 
     @Override
@@ -121,23 +121,18 @@ public abstract class WidgetContainer extends WidgetBase
     @Override
     public boolean onMouseDragged(MouseButtonEvent click, double dragXAmount, double dragYAmount)
     {
-        if (this.isMouseOver((int) click.x(), (int) click.y()))
+        if (this.subWidgets.isEmpty() == false)
         {
-            if (this.subWidgets.isEmpty() == false)
+            for (WidgetBase widget : this.subWidgets)
             {
-                for (WidgetBase widget : this.subWidgets)
+                if (widget.onMouseDragged(click, dragXAmount, dragYAmount))
                 {
-                    if (widget.onMouseDragged(click, dragXAmount, dragYAmount))
-                    {
-                        return true;
-                    }
+                    return true;
                 }
             }
-
-            return this.onMouseDraggedImpl(click, dragXAmount, dragYAmount);
         }
 
-        return false;
+        return this.onMouseDraggedImpl(click, dragXAmount, dragYAmount);
     }
 
     @Override
@@ -191,20 +186,20 @@ public abstract class WidgetContainer extends WidgetBase
     }
 
     @Override
-    public void render(GuiContext ctx, int mouseX, int mouseY, boolean selected)
+    public void render(GuiContext ctx, boolean selected)
     {
-        super.render(ctx, mouseX, mouseY, selected);
-        this.drawSubWidgets(ctx, mouseX, mouseY);
+        super.render(ctx, selected);
+        this.drawSubWidgets(ctx);
     }
 
     @Override
-    public void postRenderHovered(GuiContext ctx, int mouseX, int mouseY, boolean selected)
+    public void postRenderHovered(GuiContext ctx, boolean selected)
     {
-        super.postRenderHovered(ctx, mouseX, mouseY, selected);
-        this.drawHoveredSubWidget(ctx, mouseX, mouseY);
+        super.postRenderHovered(ctx, selected);
+        this.drawHoveredSubWidget(ctx);
     }
 
-    protected void drawSubWidgets(GuiContext ctx, int mouseX, int mouseY)
+    protected void drawSubWidgets(GuiContext ctx)
     {
         this.hoveredSubWidget = null;
 
@@ -212,9 +207,9 @@ public abstract class WidgetContainer extends WidgetBase
         {
             for (WidgetBase widget : this.subWidgets)
             {
-                widget.render(ctx, mouseX, mouseY, false);
+                widget.render(ctx, false);
 
-                if (widget.isMouseOver(mouseX, mouseY))
+                if (widget.isMouseOver(ctx.mouseX(), ctx.mouseY()))
                 {
                     this.hoveredSubWidget = widget;
                 }
@@ -222,11 +217,44 @@ public abstract class WidgetContainer extends WidgetBase
         }
     }
 
-    protected void drawHoveredSubWidget(GuiContext ctx, int mouseX, int mouseY)
+    protected void drawHoveredSubWidget(GuiContext ctx)
     {
         if (this.hoveredSubWidget != null)
         {
-            this.hoveredSubWidget.postRenderHovered(ctx, mouseX, mouseY, false);
+            this.hoveredSubWidget.postRenderHovered(ctx, false);
         }
+    }
+
+    @Override
+    public List<String> getHoverStrings(int mouseX, int mouseY)
+    {
+        for (var widget : this.subWidgets)
+        {
+            if (widget instanceof IHoverable hoverable)
+            {
+                if (hoverable.hasHoverText(mouseX, mouseY) && widget.isMouseOver(mouseX, mouseY))
+                {
+                    return hoverable.getHoverStrings(mouseX, mouseY);
+                }
+            }
+        }
+        return List.of();
+    }
+
+    @Override
+    public boolean hasHoverText(int mouseX, int mouseY)
+    {
+        for (var widget : this.subWidgets)
+        {
+            if (widget instanceof IHoverable hoverable)
+            {
+                if (hoverable.hasHoverText(mouseX, mouseY) && widget.isMouseOver(mouseX, mouseY))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 }

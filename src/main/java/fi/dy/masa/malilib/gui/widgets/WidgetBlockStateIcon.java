@@ -18,7 +18,6 @@ import fi.dy.masa.malilib.gui.GuiBlockStateEditor;
 import fi.dy.masa.malilib.interfaces.IBlockStateConsumer;
 import fi.dy.masa.malilib.mixin.item.IMixinItem;
 import fi.dy.masa.malilib.render.GuiContext;
-import fi.dy.masa.malilib.render.RenderUtils;
 import fi.dy.masa.malilib.util.GuiUtils;
 import fi.dy.masa.malilib.util.StringUtils;
 
@@ -50,28 +49,29 @@ public class WidgetBlockStateIcon extends WidgetBase
 	protected boolean onMouseClickedImpl(MouseButtonEvent click, boolean doubleClick)
 	{
 		GuiBlockStateEditor gui = new GuiBlockStateEditor(this.config, this.config.getName(), null, GuiUtils.getCurrentScreen());
+		GuiBase.playMouseClick();
 		GuiBase.openGui(gui);
 		return true;
 	}
 
 	@Override
-	public void postRenderHovered(GuiContext ctx, int mouseX, int mouseY, boolean selected)
+	public void postRenderHovered(GuiContext ctx, boolean selected)
 	{
-		super.postRenderHovered(ctx, mouseX, mouseY, selected);
-		RenderUtils.drawHoverText(ctx, mouseX, mouseY, this.hoverText);
+		super.postRenderHovered(ctx, selected);
+		ctx.drawHoverText(ctx.mouseX(), ctx.mouseY(), this.hoverText);
 	}
 
 	@Override
-	public void render(GuiContext ctx, int mouseX, int mouseY, boolean selected)
+	public void render(GuiContext ctx, boolean selected)
 	{
-		super.render(ctx, mouseX, mouseY, selected);
+		super.render(ctx, selected);
 		int x = this.getX();
 		int y = this.getY();
 		int width = this.getWidth();
 		int height = this.getHeight();
 
-		RenderUtils.drawRect(ctx, x    , y    , width    , height    , 0xFFFFFFFF);
-		RenderUtils.drawRect(ctx, x + 1, y + 1, width - 2, height - 2, 0xFF000000);
+		ctx.drawRect(x    , y    , width    , height    , 0xFFFFFFFF);
+		ctx.drawRect(x + 1, y + 1, width - 2, height - 2, 0xFF000000);
 
 		final ItemStack stack = this.createItemStackForRendering();
 

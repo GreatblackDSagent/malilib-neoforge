@@ -4,6 +4,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import javax.annotation.Nullable;
+
+import fi.dy.masa.malilib.gui.button.IButtonActionHandler;
+import fi.dy.masa.malilib.util.input.ScanCodes;
 import org.jspecify.annotations.NonNull;
 
 import fi.dy.masa.malilib.MaLiLib;
@@ -11,7 +14,6 @@ import fi.dy.masa.malilib.MaLiLibReference;
 import fi.dy.masa.malilib.gui.*;
 import fi.dy.masa.malilib.gui.button.ButtonBase;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
-import fi.dy.masa.malilib.gui.button.IButtonActionListener;
 import fi.dy.masa.malilib.gui.interfaces.ISelectionListener;
 import fi.dy.masa.malilib.gui.widgets.WidgetDirectoryEntry;
 import fi.dy.masa.malilib.gui.widgets.WidgetFileBrowserBase;
@@ -164,11 +166,14 @@ public class GuiTestFileBrowser extends GuiListBase<WidgetFileBrowserBase.Direct
 		}
 	}
 
-	protected record ButtonListener(ButtonType type, GuiTestFileBrowser gui) implements IButtonActionListener
+	protected record ButtonListener(ButtonType type, GuiTestFileBrowser gui) implements IButtonActionHandler
 	{
 		@Override
-		public void actionPerformedWithButton(ButtonBase button, int mouseButton)
+		public boolean handleAction(ButtonBase button, int mouseButton)
 		{
+			if (mouseButton != ScanCodes.OFFSET_MOUSE_LEFT) { return false; }
+			if (this.gui.getListWidget() == null) { return false; }
+
 			WidgetFileBrowserBase.DirectoryEntry entry = this.gui.getListWidget().getLastSelectedEntry();
 
 			if (entry == null)
@@ -179,14 +184,11 @@ public class GuiTestFileBrowser extends GuiListBase<WidgetFileBrowserBase.Direct
 	//					MaLiLib.LOGGER.error("DELETE-CD: [{}]", target.toAbsolutePath());
 					FileDeleter deleter = new FileDeleter(target, this.gui.getListWidget(), true);
 					GuiBase.openGui(new GuiConfirmAction(180, "malilib.gui.title.delete_confirm", deleter, this.gui, "malilib.message.delete_confirm", target.getFileName().toString()));
+
+					return true;
 				}
 			}
-			else if (entry.type() == WidgetFileBrowserBase.DirectoryEntryType.INVALID)
-			{
-				// Ignored
-				return;
-			}
-			else
+			else if (entry.type() != WidgetFileBrowserBase.DirectoryEntryType.INVALID)
 			{
 				Path target = entry.getFullPath();
 
@@ -208,7 +210,11 @@ public class GuiTestFileBrowser extends GuiListBase<WidgetFileBrowserBase.Direct
 					FileDeleter deleter = new FileDeleter(target, this.gui.getListWidget(), true);
 					GuiBase.openGui(new GuiConfirmAction(180, "malilib.gui.title.delete_confirm", deleter, this.gui, "malilib.message.delete_confirm", target.getFileName().toString()));
 				}
+
+				return true;
 			}
+
+			return false;
 		}
 	}
 

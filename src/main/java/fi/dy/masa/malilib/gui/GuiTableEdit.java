@@ -18,7 +18,6 @@ import fi.dy.masa.malilib.gui.interfaces.IDialogHandler;
 import fi.dy.masa.malilib.gui.widgets.WidgetListTableEdit;
 import fi.dy.masa.malilib.gui.widgets.WidgetTableEditEntry;
 import fi.dy.masa.malilib.render.GuiContext;
-import fi.dy.masa.malilib.render.RenderUtils;
 import fi.dy.masa.malilib.util.GuiUtils;
 import fi.dy.masa.malilib.util.StringUtils;
 import fi.dy.masa.malilib.util.input.ScanCodes;
@@ -117,26 +116,26 @@ public class GuiTableEdit extends GuiListBase<TableRow, WidgetTableEditEntry, Wi
 	}
 
 	@Override
-	public void extractRenderState(@NotNull GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float partialTicks)
+	public void extractRenderState(@NotNull GuiGraphicsExtractor drawContext)
 	{
 		if (this.getParent() != null)
 		{
-			this.getParent().extractRenderState(drawContext, mouseX, mouseY, partialTicks);
+			this.getParent().extractRenderState(drawContext);
 		}
 
-		super.extractRenderState(drawContext, mouseX, mouseY, partialTicks);
+		super.extractRenderState(drawContext);
 	}
 
 	@Override
-	protected void drawScreenBackground(GuiContext ctx, int mouseX, int mouseY)
+	protected void drawScreenBackground(GuiContext ctx)
 	{
-		RenderUtils.drawOutlinedBox(ctx, this.dialogLeft, this.dialogTop, this.dialogWidth, this.dialogHeight, 0xFF000000, COLOR_HORIZONTAL_BAR);
+		ctx.drawOutlinedBox(this.dialogLeft, this.dialogTop, this.dialogWidth, this.dialogHeight, 0xFF000000, COLOR_HORIZONTAL_BAR);
 	}
 
 	@Override
-	protected void drawTitle(GuiContext ctx, int mouseX, int mouseY, float partialTicks)
+	protected void drawTitle(GuiContext ctx)
 	{
-		this.drawStringWithShadow(ctx, this.title, this.dialogLeft + 10, this.dialogTop + 6, COLOR_WHITE);
+		ctx.drawStringWithShadow(this.title, this.dialogLeft + 10, this.dialogTop + 6, COLOR_WHITE);
 
 		for (int i = 0; i < this.config.getLabels().size(); i++)
 		{
@@ -156,18 +155,18 @@ public class GuiTableEdit extends GuiListBase<TableRow, WidgetTableEditEntry, Wi
 				x = x + i * ((dialogWidth - 130) / this.config.getTypes().size()) + 2;
 			}
 
-			this.drawStringWithShadow(ctx, label.label(), x, this.dialogTop + 25, COLOR_WHITE);
-            int labelWidth = ctx.fontRenderer().width(label.label());
+			ctx.drawStringWithShadow(label.label(), x, this.dialogTop + 25, COLOR_WHITE);
+            int labelWidth = ctx.getStringWidth(label.label());
 
             final int leniency = 2;
             int minLabelX = x - leniency;
             int maxLabelX = x + labelWidth + leniency;
             int minLabelY = this.dialogTop + 25 - leniency;
-            int maxLabelY = minLabelY + ctx.fontRenderer().lineHeight + leniency;
+            int maxLabelY = minLabelY + ctx.lineHeight() + leniency;
 
-            if (label.comment().isEmpty() == false && (mouseX >= minLabelX && mouseX <= maxLabelX && mouseY >= minLabelY && mouseY <= maxLabelY))
+            if (label.comment().isEmpty() == false && (ctx.mouseX() >= minLabelX && ctx.mouseX() <= maxLabelX && ctx.mouseY() >= minLabelY && ctx.mouseY() <= maxLabelY))
             {
-                RenderUtils.drawHoverText(ctx, mouseX, mouseY, Collections.singletonList(label.comment()));
+				ctx.drawHoverText(ctx.mouseX(), ctx.mouseY(), Collections.singletonList(label.comment()));
             }
 		}
 	}

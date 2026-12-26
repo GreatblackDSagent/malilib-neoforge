@@ -15,6 +15,7 @@ import fi.dy.masa.malilib.gui.wrappers.TextFieldWrapper;
 import fi.dy.masa.malilib.render.GuiContext;
 import fi.dy.masa.malilib.util.StringUtils;
 import fi.dy.masa.malilib.util.input.ScanCodes;
+import net.minecraft.client.input.PreeditEvent;
 
 public abstract class WidgetConfigOptionBase<TYPE> extends WidgetListEntryBase<TYPE>
 {
@@ -85,22 +86,28 @@ public abstract class WidgetConfigOptionBase<TYPE> extends WidgetListEntryBase<T
             return true;
         }
 
-        boolean ret = false;
+        if (this.textField != null)
+        {
+            return this.textField.textField().mouseClicked(click, doubleClick);
+        }
+
+        return false;
+    }
+
+    @Override
+    public boolean onMouseDraggedImpl(MouseButtonEvent click, double dragXAmount, double dragYAmount)
+    {
+        if (super.onMouseDraggedImpl(click, dragXAmount, dragYAmount))
+        {
+            return true;
+        }
 
         if (this.textField != null)
         {
-            ret |= this.textField.textField().mouseClicked(click, doubleClick);
+            return this.textField.textField().mouseDragged(click, dragXAmount, dragYAmount);
         }
 
-        if (this.subWidgets.isEmpty() == false)
-        {
-            for (WidgetBase widget : this.subWidgets)
-            {
-                ret |= widget.isMouseOver((int) click.x(), (int) click.y()) && widget.onMouseClicked(click, doubleClick);
-            }
-        }
-
-        return ret;
+        return false;
     }
 
     @Override
@@ -134,16 +141,22 @@ public abstract class WidgetConfigOptionBase<TYPE> extends WidgetListEntryBase<T
     }
 
     @Override
+    protected boolean onPreeditUpdatedImpl(PreeditEvent event)
+    {
+        return this.textField != null && this.textField.isFocused() && this.textField.textField().preeditUpdated(event);
+    }
+
+    @Override
     public boolean canSelectAt(MouseButtonEvent click)
     {
         return false;
     }
 
-    protected void drawTextFields(GuiContext ctx, int mouseX, int mouseY)
+    protected void drawTextFields(GuiContext ctx)
     {
         if (this.textField != null)
         {
-            this.textField.textField().extractRenderState(ctx.getGuiGraphics(), mouseX, mouseY, 0f);
+            this.textField.textField().extractRenderState(ctx.getGuiGraphics());
         }
     }
 }

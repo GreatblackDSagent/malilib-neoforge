@@ -12,7 +12,6 @@ import fi.dy.masa.malilib.gui.LeftRight;
 import fi.dy.masa.malilib.gui.interfaces.IDirectoryNavigator;
 import fi.dy.masa.malilib.gui.interfaces.IFileBrowserIconProvider;
 import fi.dy.masa.malilib.render.GuiContext;
-import fi.dy.masa.malilib.render.RenderUtils;
 import fi.dy.masa.malilib.util.file_ops.DirectoryCreator;
 import fi.dy.masa.malilib.util.FileUtils;
 import fi.dy.masa.malilib.util.GuiUtils;
@@ -139,13 +138,13 @@ public class WidgetDirectoryNavigation extends WidgetSearchBar
     }
 
     @Override
-    public void render(GuiContext ctx, int mouseX, int mouseY, boolean selected)
+    public void render(GuiContext ctx, boolean selected)
     {
-        super.render(ctx, mouseX, mouseY, selected);
+        super.render(ctx, selected);
 
         if (this.searchOpen == false)
         {
-            WidgetIcon hoveredIcon = this.getHoveredIcon(mouseX, mouseY);
+            WidgetIcon hoveredIcon = this.getHoveredIcon(ctx.mouseX(), ctx.mouseY());
 
             this.iconRoot.render(ctx, false, hoveredIcon == this.iconRoot);
             this.iconUp.render(ctx, false, hoveredIcon == this.iconUp);
@@ -155,7 +154,7 @@ public class WidgetDirectoryNavigation extends WidgetSearchBar
             int pathStartX = this.iconOpenDir.x + this.iconOpenDir.getWidth() + 6;
 
             // Draw the directory path text background
-            RenderUtils.drawRect(ctx, pathStartX, this.y, this.width - pathStartX - 2, this.height, 0x20FFFFFF);
+            ctx.drawRect(pathStartX, this.y, this.width - pathStartX - 2, this.height, 0x20FFFFFF);
 
             int textColor = 0xC0C0C0C0;
             int maxLen = (this.width - 40) / this.getStringWidth("a") - 4; // FIXME
@@ -165,29 +164,29 @@ public class WidgetDirectoryNavigation extends WidgetSearchBar
     }
 
     @Override
-    public void postRenderHovered(GuiContext ctx, int mouseX, int mouseY, boolean selected)
+    public void postRenderHovered(GuiContext ctx, boolean selected)
     {
-        super.postRenderHovered(ctx, mouseX, mouseY, selected);
+        super.postRenderHovered(ctx, selected);
 
         if (this.searchOpen == false)
         {
-            WidgetIcon hoveredIcon = this.getHoveredIcon(mouseX, mouseY);
+            WidgetIcon hoveredIcon = this.getHoveredIcon(ctx.mouseX(), ctx.mouseY());
 
             if (hoveredIcon == this.iconRoot)
             {
-                RenderUtils.drawHoverText(ctx, mouseX, mouseY, Collections.singletonList(StringUtils.translate("malilib.gui.button.hover.directory_widget.root")));
+                ctx.drawHoverText(ctx.mouseX(), ctx.mouseY(), Collections.singletonList(StringUtils.translate("malilib.gui.button.hover.directory_widget.root")));
             }
             else if (hoveredIcon == this.iconUp)
             {
-                RenderUtils.drawHoverText(ctx, mouseX, mouseY, Collections.singletonList(StringUtils.translate("malilib.gui.button.hover.directory_widget.up")));
+                ctx.drawHoverText(ctx.mouseX(), ctx.mouseY(), Collections.singletonList(StringUtils.translate("malilib.gui.button.hover.directory_widget.up")));
             }
             else if (hoveredIcon == this.iconCreateDir)
             {
-                RenderUtils.drawHoverText(ctx, mouseX, mouseY, Collections.singletonList(StringUtils.translate("malilib.gui.button.hover.directory_widget.create_directory")));
+                ctx.drawHoverText(ctx.mouseX(), ctx.mouseY(), Collections.singletonList(StringUtils.translate("malilib.gui.button.hover.directory_widget.create_directory")));
             }
             else if (hoveredIcon == this.iconOpenDir)
             {
-                RenderUtils.drawHoverText(ctx, mouseX, mouseY, Collections.singletonList(StringUtils.translate("malilib.gui.button.hover.directory_widget.open_directory")));
+                ctx.drawHoverText(ctx.mouseX(), ctx.mouseY(), Collections.singletonList(StringUtils.translate("malilib.gui.button.hover.directory_widget.open_directory")));
             }
         }
     }

@@ -17,6 +17,7 @@ import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import fi.dy.masa.malilib.MaLiLib;
 import team.cagayakegirls.mafglib.network.NeoForgeClientNetworking;
+import fi.dy.masa.malilib.network.status.NetworkStateTracker;
 
 import java.util.Objects;
 
@@ -239,4 +240,9 @@ public interface IPluginClientPlayHandler<T extends CustomPacketPayload> extends
      * @return True for safe; False for unsafe.
      */
     boolean checkFailures();
+
+    /**
+     * Network State Tracker for storing basic status messages; and channel locking.
+     */
+    NetworkStateTracker tracker();
 }

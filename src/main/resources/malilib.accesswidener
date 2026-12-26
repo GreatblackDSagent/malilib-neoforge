@@ -32,3 +32,7 @@ accessible method net/minecraft/world/item/ItemStack <init> (Lnet/minecraft/core
 accessible field net/minecraft/client/Minecraft sdlEventHandler Lcom/mojang/blaze3d/platform/SDLEventHandler;
 accessible method net/minecraft/client/renderer/LevelRenderer frameHasAlwaysOnTopGizmos ()Z
 accessible method net/minecraft/client/renderer/LevelRenderer executeAlwaysOnTop (Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;Lcom/mojang/blaze3d/pipeline/RenderTarget;Z)V
+accessible field net/minecraft/client/gui/GuiGraphicsExtractor mouseSuppressed Z
+transitive-accessible field net/minecraft/client/MouseHandler xpos D
+transitive-accessible field net/minecraft/client/MouseHandler ypos D
+mutable field net/minecraft/client/main/GameConfig$GameData offlineDeveloperMode Z

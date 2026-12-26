@@ -10,14 +10,14 @@ import org.joml.Matrix3x2f;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
 
 import fi.dy.masa.malilib.MaLiLib;
 import fi.dy.masa.malilib.MaLiLibReference;
@@ -26,8 +26,8 @@ import fi.dy.masa.malilib.gui.interfaces.IDialogHandler;
 import fi.dy.masa.malilib.gui.interfaces.ITextFieldListener;
 import fi.dy.masa.malilib.gui.wrappers.TextFieldType;
 import fi.dy.masa.malilib.render.GuiContext;
-import fi.dy.masa.malilib.render.RenderUtils;
 import fi.dy.masa.malilib.render.element.*;
+import fi.dy.masa.malilib.util.MathUtils;
 import fi.dy.masa.malilib.util.StringUtils;
 import fi.dy.masa.malilib.util.input.ScanCodes;
 
@@ -64,7 +64,7 @@ public class GuiColorEditorHSV extends GuiDialogBase
     protected float relG;
     protected float relB;
     protected float relA;
-    private Pair<Identifier, DynamicTexture> dynamicTexture = null;
+    private Pair<Identifier, TextureResources> dynamicTexture = null;
 
     public GuiColorEditorHSV(IConfigColor config, @Nullable IDialogHandler dialogHandler, Screen parent)
     {
@@ -112,7 +112,7 @@ public class GuiColorEditorHSV extends GuiDialogBase
     @Override
     public void initGui()
     {
-        this.clearElements();
+        super.initGui();
 
         int xLabel = this.dialogLeft + 148;
         int xTextField = xLabel + 110;
@@ -170,36 +170,36 @@ public class GuiColorEditorHSV extends GuiDialogBase
     }
 
     @Override
-    public void extractRenderState(@NotNull GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float partialTicks)
+    public void extractRenderState(@NotNull GuiGraphicsExtractor extractor)
     {
         if (this.getParent() != null)
         {
-            this.getParent().extractRenderState(drawContext, mouseX, mouseY, partialTicks);
+            this.getParent().extractRenderState(extractor);
         }
 
-        super.extractRenderState(drawContext, mouseX, mouseY, partialTicks);
+        super.extractRenderState(extractor);
 
         if (this.mouseDown)
         {
             if (this.clickedElement != null)
             {
-                this.updateColorFromMouseInput(this.clickedElement, mouseX, mouseY);
+                this.updateColorFromMouseInput(this.clickedElement, extractor.mouseX, extractor.mouseY);
             }
         }
 
-        this.drawColorSelector(GuiContext.fromGuiGraphics(drawContext), mouseX, mouseY);
+        this.drawColorSelector(GuiContext.fromGuiGraphics(extractor));
     }
 
     @Override
-    protected void drawScreenBackground(GuiContext ctx, int mouseX, int mouseY)
+    protected void drawScreenBackground(GuiContext ctx)
     {
-        RenderUtils.drawOutlinedBox(ctx, this.dialogLeft, this.dialogTop, this.dialogWidth, this.dialogHeight, 0xFF000000, COLOR_HORIZONTAL_BAR);
+        ctx.drawOutlinedBox(this.dialogLeft, this.dialogTop, this.dialogWidth, this.dialogHeight, 0xFF000000, COLOR_HORIZONTAL_BAR);
     }
 
     @Override
-    protected void drawTitle(GuiContext ctx, int mouseX, int mouseY, float partialTicks)
+    protected void drawTitle(GuiContext ctx)
     {
-        this.drawStringWithShadow(ctx, this.title, this.dialogLeft + 10, this.dialogTop + 6, COLOR_WHITE);
+        ctx.drawStringWithShadow(this.title, this.dialogLeft + 10, this.dialogTop + 6, COLOR_WHITE);
     }
 
     @Override
@@ -332,8 +332,8 @@ public class GuiColorEditorHSV extends GuiDialogBase
     {
         if (element == Element.SV)
         {
-            mouseX = Mth.clamp(mouseX, this.xHS, this.xHS + this.sizeHS);
-            mouseY = Mth.clamp(mouseY, this.yHS, this.yHS + this.sizeHS);
+            mouseX = MathUtils.clamp(mouseX, this.xHS, this.xHS + this.sizeHS);
+            mouseY = MathUtils.clamp(mouseY, this.yHS, this.yHS + this.sizeHS);
             int relX = mouseX - this.xHS;
             int relY = mouseY - this.yHS;
             float saturation = 1f - ((float) relY / (float) this.sizeHS);
@@ -348,7 +348,7 @@ public class GuiColorEditorHSV extends GuiDialogBase
         }
         else if (element == Element.H_FULL_SV)
         {
-            mouseY = Mth.clamp(mouseY, this.yHS, this.yHS + this.sizeHS);
+            mouseY = MathUtils.clamp(mouseY, this.yHS, this.yHS + this.sizeHS);
             int relY = mouseY - this.yHS;
             float hue = 1f - ((float) relY / (float) this.sizeHS);
 
@@ -358,7 +358,7 @@ public class GuiColorEditorHSV extends GuiDialogBase
         }
         else
         {
-            mouseX = Mth.clamp(mouseX, this.xH, this.xH + this.widthSlider);
+            mouseX = MathUtils.clamp(mouseX, this.xH, this.xH + this.widthSlider);
             int relX = mouseX - this.xH;
             float relVal = (float) relX / (float) this.widthSlider;
 
@@ -480,15 +480,14 @@ public class GuiColorEditorHSV extends GuiDialogBase
         }
     }
 
-    protected void drawColorSelector(GuiContext ctx, int mouseX, int mouseY)
+    protected void drawColorSelector(GuiContext ctx)
     {
-        if (this.minecraft == null) return;
+        if (this.minecraft == null) { return; }
 
         int x = this.xH - 1;
         int y = this.yH - 1;
         int w = this.widthSlider + 2;
         int h = this.heightSlider + 2;
-        int z = 0;
         int yd = this.heightSlider + this.gapSlider;
         int cx = this.xHS;
         int cy = this.yHS + this.sizeHS + 8;
@@ -496,28 +495,28 @@ public class GuiColorEditorHSV extends GuiDialogBase
         int cw = 32;
         int ch = 32;
 
-        RenderUtils.drawOutline(ctx, x, y, w, h, 0xC0FFFFFF); // H
+        ctx.drawOutline(x, y, w, h, 0xC0FFFFFF); // H
         y += yd;
-        RenderUtils.drawOutline(ctx, x, y, w, h, 0xC0FFFFFF); // S
+        ctx.drawOutline(x, y, w, h, 0xC0FFFFFF); // S
         y += yd;
-        RenderUtils.drawOutline(ctx, x, y, w, h, 0xC0FFFFFF); // V
+        ctx.drawOutline(x, y, w, h, 0xC0FFFFFF); // V
         y += yd;
-        RenderUtils.drawOutline(ctx, x, y, w, h, 0xC0FFFFFF); // R
+        ctx.drawOutline(x, y, w, h, 0xC0FFFFFF); // R
         y += yd;
-        RenderUtils.drawOutline(ctx, x, y, w, h, 0xC0FFFFFF); // G
+        ctx.drawOutline(x, y, w, h, 0xC0FFFFFF); // G
         y += yd;
-        RenderUtils.drawOutline(ctx, x, y, w, h, 0xC0FFFFFF); // B
+        ctx.drawOutline(x, y, w, h, 0xC0FFFFFF); // B
         y += yd;
-        RenderUtils.drawOutline(ctx, x, y, w, h, 0xC0FFFFFF); // A
+        ctx.drawOutline(x, y, w, h, 0xC0FFFFFF); // A
 
         x = this.xHS;
         y = this.yHS;
         w = this.sizeHS;
         h = this.sizeHS;
 
-        RenderUtils.drawOutline(ctx, x - 1, y - 1, w + 2, h + 2, 0xC0FFFFFF);                      // main color selector
-        RenderUtils.drawOutline(ctx, cx - 1, cy - 1, cw + 2, ch + 2, 0xC0FFFFFF);                  // current color indicator
-        RenderUtils.drawOutline(ctx, this.xHFullSV, y - 1, this.widthHFullSV, this.sizeHS + 2, 0xC0FFFFFF); // Hue vertical/full value
+        ctx.drawOutline(x - 1, y - 1, w + 2, h + 2, 0xC0FFFFFF);                      // main color selector
+        ctx.drawOutline(cx - 1, cy - 1, cw + 2, ch + 2, 0xC0FFFFFF);                  // current color indicator
+        ctx.drawOutline(this.xHFullSV, y - 1, this.widthHFullSV, this.sizeHS + 2, 0xC0FFFFFF); // Hue vertical/full value
 
         // Full SV Square --
         int r = (int) (this.relR * 255f);
@@ -535,10 +534,10 @@ public class GuiColorEditorHSV extends GuiDialogBase
         this.generateDynamicTextureForHSVSelector();
 
         ctx.addSimpleElement(new MaLiLibTexturedGuiElement(
-                RenderPipelines.GUI_TEXTURED,
+                GuiPipeline.TEXTURED,
                 TextureSetup.singleTexture(
-                        this.dynamicTexture.getRight().getTextureView(),
-                        this.dynamicTexture.getRight().getSampler()
+                        this.dynamicTexture.getRight().textureView(),
+                        this.dynamicTexture.getRight().sampler()
                 ),
                 new Matrix3x2f(ctx.pose()),
                 x, y,
@@ -561,7 +560,7 @@ public class GuiColorEditorHSV extends GuiDialogBase
         // Element Selectors --
         // Current color indicator
 	    ctx.addSimpleElement(new MaLiLibHSV1ColorIndicatorGuiElement(
-				RenderPipelines.GUI,
+                GuiPipeline.DEFAULT,
 				TextureSetup.noTexture(),
 				new Matrix3x2f(ctx.pose()),
 				cx, cx + cw,
@@ -575,7 +574,7 @@ public class GuiColorEditorHSV extends GuiDialogBase
 
         // SV selection marker for saturation, horizontal marker, vertical range
 	    ctx.addSimpleElement(new MaLiLibHSV1ColorIndicatorGuiElement(
-				RenderPipelines.GUI,
+                GuiPipeline.DEFAULT,
 				TextureSetup.noTexture(),
 				new Matrix3x2f(ctx.pose()),
 				x - 1, x + w + 1,
@@ -589,7 +588,7 @@ public class GuiColorEditorHSV extends GuiDialogBase
 
         // SV selection marker for value, vertical marker, horizontal range
 	    ctx.addSimpleElement(new MaLiLibHSV1ColorIndicatorGuiElement(
-				RenderPipelines.GUI,
+                GuiPipeline.DEFAULT,
 				TextureSetup.noTexture(),
 				new Matrix3x2f(ctx.pose()),
 				xt, xt + 1,
@@ -604,55 +603,55 @@ public class GuiColorEditorHSV extends GuiDialogBase
         yd = this.heightSlider + this.gapSlider;
 
         // Full value Saturation & Value, Hue slider
-        renderHueBarVertical(ctx, this.xHFullSV + 1, this.yHS, z, this.widthHFullSV - 2, this.sizeHS, 1f, 1f);
-        renderBarMarkerVerticalBar(ctx, this.xHFullSV, this.yHS, z, this.widthHFullSV, this.sizeHS, this.relH);
+        renderHueBarVertical(ctx, this.xHFullSV + 1, this.yHS, this.widthHFullSV - 2, this.sizeHS, 1f, 1f);
+        renderBarMarkerVerticalBar(ctx, this.xHFullSV, this.yHS, this.widthHFullSV, this.sizeHS, this.relH);
 
         // Hue slider
-        renderHueBarHorizontal(ctx, x, y, z, w, h, this.relS, this.relV);
-        renderBarMarkerHorizontalBar(ctx, x, y, z, w, h, this.relH);
+        renderHueBarHorizontal(ctx, x, y, w, h, this.relS, this.relV);
+        renderBarMarkerHorizontalBar(ctx, x, y, w, h, this.relH);
         y += yd;
 
         // Saturation slider
         int color1 = Color.HSBtoRGB(this.relH, 0, this.relV);
         int color2 = Color.HSBtoRGB(this.relH, 1, this.relV);
-        renderGradientColorBar(ctx, x, y, z, w, h, color1, color2);
-        renderBarMarkerHorizontalBar(ctx, x, y, z, w, h, this.relS);
+        renderGradientColorBar(ctx, x, y, w, h, color1, color2);
+        renderBarMarkerHorizontalBar(ctx, x, y, w, h, this.relS);
         y += yd;
 
         // Value/Brightness slider
         color1 = Color.HSBtoRGB(this.relH, this.relS, 0);
         color2 = Color.HSBtoRGB(this.relH, this.relS, 1);
-        renderGradientColorBar(ctx, x, y, z, w, h, color1, color2);
-        renderBarMarkerHorizontalBar(ctx, x, y, z, w, h, this.relV);
+        renderGradientColorBar(ctx, x, y, w, h, color1, color2);
+        renderBarMarkerHorizontalBar(ctx, x, y, w, h, this.relV);
         y += yd;
 
         // Red slider
         color1 = (this.color & 0xFF00FFFF) | 0xFF000000;
         color2 = this.color | 0xFFFF0000;
-        renderGradientColorBar(ctx, x, y, z, w, h, color1, color2);
-        renderBarMarkerHorizontalBar(ctx, x, y, z, w, h, (float) r / 255f);
+        renderGradientColorBar(ctx, x, y, w, h, color1, color2);
+        renderBarMarkerHorizontalBar(ctx, x, y, w, h, (float) r / 255f);
         y += yd;
 
         // Green slider
         color1 = (this.color & 0xFFFF00FF) | 0xFF000000;
         color2 = this.color | 0xFF00FF00;
-        renderGradientColorBar(ctx, x, y, z, w, h, color1, color2);
-        renderBarMarkerHorizontalBar(ctx, x, y, z, w, h, (float) g / 255f);
+        renderGradientColorBar(ctx, x, y, w, h, color1, color2);
+        renderBarMarkerHorizontalBar(ctx, x, y, w, h, (float) g / 255f);
         y += yd;
 
         // Blue slider
         color1 = (this.color & 0xFFFFFF00) | 0xFF000000;
         color2 = this.color | 0xFF0000FF;
-        renderGradientColorBar(ctx, x, y, z, w, h, color1, color2);
-        renderBarMarkerHorizontalBar(ctx, x, y, z, w, h, (float) b / 255f);
+        renderGradientColorBar(ctx, x, y, w, h, color1, color2);
+        renderBarMarkerHorizontalBar(ctx, x, y, w, h, (float) b / 255f);
         y += yd;
 
         // Alpha slider
         a = (int) (this.relA * 255f);
         color1 = this.color & 0x00FFFFFF;
         color2 = this.color | 0xFF000000;
-        renderGradientColorBar(ctx, x, y, z, w, h, color1, color2);
-        renderBarMarkerHorizontalBar(ctx, x, y, z, w, h, (float) a / 255f);
+        renderGradientColorBar(ctx, x, y, w, h, color1, color2);
+        renderBarMarkerHorizontalBar(ctx, x, y, w, h, (float) a / 255f);
         y += yd;
     }
 
@@ -685,11 +684,11 @@ public class GuiColorEditorHSV extends GuiDialogBase
         try (NativeImage image = new NativeImage(sizeW, sizeH, false))
         {
             Identifier id = Identifier.fromNamespaceAndPath(MaLiLibReference.MOD_ID, UUID.randomUUID().toString());
-            this.dynamicTexture = Pair.of(
-                    id,
-                    new DynamicTexture(id::toString, image)
-            );
-            this.mc.getTextureManager().register(id, this.dynamicTexture.getRight());
+//            this.dynamicTexture = Pair.of(
+//                    id,
+//                    new DynamicTexture(id::toString, image)
+//            );
+//            this.mc.getTextureManager().register(id, this.dynamicTexture.getRight());
 
             for (int x = 0; x < sizeW; x++)
             {
@@ -704,7 +703,13 @@ public class GuiColorEditorHSV extends GuiDialogBase
                 }
             }
 
-//            if (MaLiLibReference.DEBUG_MODE)
+            this.dynamicTexture = Pair.of(
+                    id,
+                    TextureResources.from2dImage(id::toString, image)
+            );
+            this.mc.getTextureManager().registerProvider(id, new ExternalTextureProvider(this.dynamicTexture.getRight()));
+
+            //            if (MaLiLibReference.DEBUG_MODE)
 //            {
 //                Path dir = MaLiLibReference.CONFIG_DIR.resolve(id.getNamespace());
 //                FileUtils.createDirectoriesIfMissing(dir);
@@ -712,7 +717,7 @@ public class GuiColorEditorHSV extends GuiDialogBase
 //                image.writeToFile(file);
 //            }
 
-            this.dynamicTexture.getRight().upload();
+//            this.dynamicTexture.getRight().upload();
         }
         catch (Throwable err)
         {
@@ -730,10 +735,10 @@ public class GuiColorEditorHSV extends GuiDialogBase
         }
     }
 
-    public static void renderGradientColorBar(GuiContext ctx, int x, int y, float z, int width, int height, int colorStart, int colorEnd)
+    public static void renderGradientColorBar(GuiContext ctx, int x, int y, int width, int height, int colorStart, int colorEnd)
     {
 	    ctx.addSimpleElement(new MaLiLibHSV2ColorGradientGuiElement(
-				RenderPipelines.GUI,
+                GuiPipeline.DEFAULT,
 				TextureSetup.noTexture(),
 				new Matrix3x2f(ctx.pose()),
 				x, x + width,
@@ -743,59 +748,59 @@ public class GuiColorEditorHSV extends GuiDialogBase
         );
     }
 
-    public static void renderHueBarHorizontal(GuiContext ctx, int x, int y, float z, int width, int height, float saturation, float value)
+    public static void renderHueBarHorizontal(GuiContext ctx, int x, int y, int width, int height, float saturation, float value)
     {
-        renderHueBar(ctx, x, y, z, 0, height, width / 6, 0, saturation, value);
+        renderHueBar(ctx, x, y, 0, height, width / 6, 0, saturation, value);
     }
 
-    public static void renderHueBarVertical(GuiContext ctx, int x, int y, float z, int width, int height, float saturation, float value)
+    public static void renderHueBarVertical(GuiContext ctx, int x, int y, int width, int height, float saturation, float value)
     {
         y = y + height - height / 6;
-        renderHueBar(ctx, x, y, z, width, 0, 0, height / 6, saturation, value);
+        renderHueBar(ctx, x, y, width, 0, 0, height / 6, saturation, value);
     }
 
-    public static void renderHueBar(GuiContext ctx, int x, int y, float z, int width, int height, int segmentWidth, int segmentHeight, float saturation, float value)
+    public static void renderHueBar(GuiContext ctx, int x, int y, int width, int height, int segmentWidth, int segmentHeight, float saturation, float value)
     {
         int color1 = Color.HSBtoRGB(0f   , saturation, value);
         int color2 = Color.HSBtoRGB(1f/6f, saturation, value);
-        renderHueBarSegment(ctx, x, y, z, width, height, segmentWidth, segmentHeight, color1, color2);
+        renderHueBarSegment(ctx, x, y, width, height, segmentWidth, segmentHeight, color1, color2);
         x += segmentWidth;
         y -= segmentHeight;
 
         color1 = Color.HSBtoRGB(1f/6f, saturation, value);
         color2 = Color.HSBtoRGB(2f/6f, saturation, value);
-        renderHueBarSegment(ctx, x, y, z, width, height, segmentWidth, segmentHeight, color1, color2);
+        renderHueBarSegment(ctx, x, y, width, height, segmentWidth, segmentHeight, color1, color2);
         x += segmentWidth;
         y -= segmentHeight;
 
         color1 = Color.HSBtoRGB(2f/6f, saturation, value);
         color2 = Color.HSBtoRGB(3f/6f, saturation, value);
-        renderHueBarSegment(ctx, x, y, z, width, height, segmentWidth, segmentHeight, color1, color2);
+        renderHueBarSegment(ctx, x, y, width, height, segmentWidth, segmentHeight, color1, color2);
         x += segmentWidth;
         y -= segmentHeight;
 
         color1 = Color.HSBtoRGB(3f/6f, saturation, value);
         color2 = Color.HSBtoRGB(4f/6f, saturation, value);
-        renderHueBarSegment(ctx, x, y, z, width, height, segmentWidth, segmentHeight, color1, color2);
+        renderHueBarSegment(ctx, x, y, width, height, segmentWidth, segmentHeight, color1, color2);
         x += segmentWidth;
         y -= segmentHeight;
 
         color1 = Color.HSBtoRGB(4f/6f, saturation, value);
         color2 = Color.HSBtoRGB(5f/6f, saturation, value);
-        renderHueBarSegment(ctx, x, y, z, width, height, segmentWidth, segmentHeight, color1, color2);
+        renderHueBarSegment(ctx, x, y, width, height, segmentWidth, segmentHeight, color1, color2);
         x += segmentWidth;
         y -= segmentHeight;
 
         color1 = Color.HSBtoRGB(5f/6f, saturation, value);
         color2 = Color.HSBtoRGB(6f/6f, saturation, value);
-        renderHueBarSegment(ctx, x, y, z, width, height, segmentWidth, segmentHeight, color1, color2);
+        renderHueBarSegment(ctx, x, y, width, height, segmentWidth, segmentHeight, color1, color2);
     }
 
-    public static void renderHueBarSegment(GuiContext ctx, int x, int y, float z, int width, int height,
+    public static void renderHueBarSegment(GuiContext ctx, int x, int y, int width, int height,
             int segmentWidth, int segmentHeight, int color1, int color2)
     {
 	    ctx.addSimpleElement(new MaLiLibHSV2ColorSegmentedHueGuiElement(
-				RenderPipelines.GUI,
+                GuiPipeline.DEFAULT,
 				TextureSetup.noTexture(),
 				new Matrix3x2f(ctx.pose()),
 				x, y,
@@ -806,10 +811,10 @@ public class GuiColorEditorHSV extends GuiDialogBase
         );
     }
 
-    public static void renderHSSelector(GuiContext ctx, int xStart, int yStart, float z, int width, int height, float hue)
+    public static void renderHSSelector(GuiContext ctx, int xStart, int yStart, int width, int height, float hue)
     {
 	    ctx.addSimpleElement(new MaLiLibHSVColorSelectorGuiElement(
-				RenderPipelines.GUI,
+                GuiPipeline.DEFAULT,
 				TextureSetup.noTexture(),
 				new Matrix3x2f(ctx.pose()),
 				xStart, yStart,
@@ -819,10 +824,10 @@ public class GuiColorEditorHSV extends GuiDialogBase
         );
     }
 
-    public static void renderBarMarkerHorizontalBar(GuiContext ctx, int x, int y, float z, int barWidth, int barHeight, float value)
+    public static void renderBarMarkerHorizontalBar(GuiContext ctx, int x, int y, int barWidth, int barHeight, float value)
     {
 	    ctx.addSimpleElement(new MaLiLibHSVColorHorizontalBarMarkerGuiElement(
-				RenderPipelines.GUI,
+                GuiPipeline.DEFAULT,
 				TextureSetup.noTexture(),
 				new Matrix3x2f(ctx.pose()),
 				x, y,
@@ -832,10 +837,10 @@ public class GuiColorEditorHSV extends GuiDialogBase
         );
     }
 
-    public static void renderBarMarkerVerticalBar(GuiContext ctx, int x, int y, float z, int barWidth, int barHeight, float value)
+    public static void renderBarMarkerVerticalBar(GuiContext ctx, int x, int y, int barWidth, int barHeight, float value)
     {
 	    ctx.addSimpleElement(new MaLiLibHSVColorVerticalBarMarkerGuiElement(
-				RenderPipelines.GUI,
+                GuiPipeline.DEFAULT,
 				TextureSetup.noTexture(),
 				new Matrix3x2f(ctx.pose()),
 				x, y,
@@ -902,34 +907,34 @@ public class GuiColorEditorHSV extends GuiDialogBase
 					switch (this.type)
 					{
 						case H:
-							val = Mth.clamp(val, 0, 360);
+							val = MathUtils.clamp(val, 0, 360);
 							float h = (float) val / 360f;
 							colorNew = Color.HSBtoRGB(h, hsv[1], hsv[2]);
 							break;
 						case S:
-							val = Mth.clamp(val, 0, 100);
+							val = MathUtils.clamp(val, 0, 100);
 							float s = (float) val / 100f;
 							colorNew = Color.HSBtoRGB(hsv[0], s, hsv[2]);
 							break;
 						case V:
-							val = Mth.clamp(val, 0, 100);
+							val = MathUtils.clamp(val, 0, 100);
 							float v = (float) val / 100f;
 							colorNew = Color.HSBtoRGB(hsv[0], hsv[1], v);
 							break;
 						case R:
-							val = Mth.clamp(val, 0, 255);
+							val = MathUtils.clamp(val, 0, 255);
 							colorNew = (colorOld & 0x00FFFF) | (val << 16);
 							break;
 						case G:
-							val = Mth.clamp(val, 0, 255);
+							val = MathUtils.clamp(val, 0, 255);
 							colorNew = (colorOld & 0xFF00FF) | (val << 8);
 							break;
 						case B:
-							val = Mth.clamp(val, 0, 255);
+							val = MathUtils.clamp(val, 0, 255);
 							colorNew = (colorOld & 0xFFFF00) | val;
 							break;
 						case A:
-							val = Mth.clamp(val, 0, 255);
+							val = MathUtils.clamp(val, 0, 255);
 							colorNew = (colorOld & 0x00FFFFFF) | (val << 24);
 							break;
 						default:
@@ -967,5 +972,48 @@ public class GuiColorEditorHSV extends GuiDialogBase
         SV,
         H_FULL_SV,
         HEX
+    }
+
+    @Deprecated
+    public static void renderGradientColorBar(GuiContext ctx, int x, int y, float z, int width, int height, int colorStart, int colorEnd)
+    {
+        renderGradientColorBar(ctx, x, y, width, height, colorStart, colorEnd);
+    }
+
+    @Deprecated
+    public static void renderHueBarHorizontal(GuiContext ctx, int x, int y, float z, int width, int height, float saturation, float value)
+    {
+        renderHueBarHorizontal(ctx, x, y, width, height, saturation, value);
+    }
+
+    @Deprecated
+    public static void renderHueBarVertical(GuiContext ctx, int x, int y, float z, int width, int height, float saturation, float value)
+    {
+        renderHueBarVertical(ctx, x, y, width, height, saturation, value);
+    }
+
+    @Deprecated
+    public static void renderHueBarSegment(GuiContext ctx, int x, int y, float z, int width, int height,
+                                           int segmentWidth, int segmentHeight, int color1, int color2)
+    {
+        renderHueBarSegment(ctx, x, y, width, height, segmentWidth, segmentHeight, color1, color2);
+    }
+
+    @Deprecated
+    public static void renderHSSelector(GuiContext ctx, int xStart, int yStart, float z, int width, int height, float hue)
+    {
+        renderBarMarkerVerticalBar(ctx, xStart, yStart, z, width, height, hue);
+    }
+
+    @Deprecated
+    public static void renderBarMarkerVerticalBar(GuiContext ctx, int x, int y, float z, int barWidth, int barHeight, float value)
+    {
+        renderBarMarkerVerticalBar(ctx, x, y, barWidth, barHeight, value);
+    }
+
+    @Deprecated
+    public static void renderBarMarkerHorizontalBar(GuiContext ctx, int x, int y, float z, int barWidth, int barHeight, float value)
+    {
+        renderBarMarkerVerticalBar(ctx, x, y, barWidth, barHeight, value);
     }
 }

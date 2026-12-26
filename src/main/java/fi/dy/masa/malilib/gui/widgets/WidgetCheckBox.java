@@ -7,7 +7,6 @@ import com.google.common.collect.ImmutableList;
 import fi.dy.masa.malilib.gui.interfaces.IGuiIcon;
 import fi.dy.masa.malilib.gui.interfaces.ISelectionListener;
 import fi.dy.masa.malilib.render.GuiContext;
-import fi.dy.masa.malilib.render.RenderUtils;
 
 public class WidgetCheckBox extends WidgetBase
 {
@@ -88,12 +87,12 @@ public class WidgetCheckBox extends WidgetBase
     }
 
     @Override
-    public void render(GuiContext ctx, int mouseX, int mouseY, boolean selected)
+    public void render(GuiContext ctx, boolean selected)
     {
-        super.render(ctx, mouseX, mouseY, selected);
+        super.render(ctx, selected);
         IGuiIcon icon = this.checked ? this.widgetChecked : this.widgetUnchecked;
 
-        icon.renderAt(ctx, this.x, this.y, this.zLevel, false, false);
+        icon.renderAt(ctx, this.x, this.y, false, false);
 
         int iw = icon.getWidth();
         int y = this.y + 1 + (this.height - this.fontHeight) / 2;
@@ -103,13 +102,13 @@ public class WidgetCheckBox extends WidgetBase
     }
 
     @Override
-    public void postRenderHovered(GuiContext ctx, int mouseX, int mouseY, boolean selected)
+    public void postRenderHovered(GuiContext ctx, boolean selected)
     {
-        super.postRenderHovered(ctx, mouseX, mouseY, selected);
+        super.postRenderHovered(ctx, selected);
 
         if (this.hoverInfo.isEmpty() == false)
         {
-            RenderUtils.drawHoverText(ctx, mouseX, mouseY, this.hoverInfo);
+            ctx.drawHoverText(ctx.mouseX(), ctx.mouseY(), this.hoverInfo);
         }
     }
 }

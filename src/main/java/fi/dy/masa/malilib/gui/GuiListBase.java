@@ -1,6 +1,7 @@
 package fi.dy.masa.malilib.gui;
 
 import javax.annotation.Nullable;
+import org.jetbrains.annotations.NotNull;
 
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -11,6 +12,8 @@ import fi.dy.masa.malilib.gui.widgets.WidgetListBase;
 import fi.dy.masa.malilib.gui.widgets.WidgetListEntryBase;
 import fi.dy.masa.malilib.render.GuiContext;
 import fi.dy.masa.malilib.util.input.ScanCodes;
+import net.minecraft.client.input.PreeditEvent;
+import org.jspecify.annotations.NonNull;
 
 public abstract class GuiListBase<TYPE, WIDGET extends WidgetListEntryBase<TYPE>, WIDGETLIST extends WidgetListBase<TYPE, WIDGET>> extends GuiBase
 {
@@ -64,7 +67,13 @@ public abstract class GuiListBase<TYPE, WIDGET extends WidgetListEntryBase<TYPE>
 
     protected void reCreateListWidget()
     {
+        // TODO?: test this more? but should be fine
+        var oldList = this.widget;
         this.widget = this.createListWidget(this.listX, this.listY);
+        if (oldList != null && this.widget != null)
+        {
+            this.widget.getScrollbar().setValue(oldList.getScrollbar().getValue());
+        }
     }
 
     @Override
@@ -77,6 +86,19 @@ public abstract class GuiListBase<TYPE, WIDGET extends WidgetListEntryBase<TYPE>
             this.getListWidget().setSize(this.getBrowserWidth(), this.getBrowserHeight());
             this.getListWidget().initGui();
         }
+
+        this.startTextInput();
+    }
+
+    /**
+     * Turn on text input so the search bar can receive text events from SDL3.
+     */
+    protected void startTextInput()
+    {
+        if (this.mc.gui.screen() == this && this.getListWidget() != null && this.getListWidget().getSearchBarWidget() != null)
+        {
+            this.mc.textInputManager().startTextInput(this);
+        }
     }
 
     @Override
@@ -88,6 +110,26 @@ public abstract class GuiListBase<TYPE, WIDGET extends WidgetListEntryBase<TYPE>
         {
             this.getListWidget().removed();
         }
+    }
+
+    @Override
+    public boolean mouseClicked(@NotNull MouseButtonEvent click, boolean doubleClick)
+    {
+        boolean handled = super.mouseClicked(click, doubleClick);
+        // re-enable text input for the screen if a text field lost focus by clicking
+        // needs to run after setFocused(false) in super.mouseClicked()
+        this.startTextInput();
+        return handled;
+    }
+
+    @Override
+    public boolean keyPressed(@NotNull KeyEvent input)
+    {
+        boolean handled = super.keyPressed(input);
+        // re-enable text input for the screen if a text field lost focus by ESC
+        // needs to run after setFocused(false) in super.keyPressed()
+        this.startTextInput();
+        return handled;
     }
 
     @Override
@@ -121,6 +163,17 @@ public abstract class GuiListBase<TYPE, WIDGET extends WidgetListEntryBase<TYPE>
         }
 
         return this.getListWidget() != null && this.getListWidget().onMouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount);
+    }
+
+    @Override
+    public boolean onMouseDragged(@NonNull MouseButtonEvent click, double dragXAmount, double dragYAmount)
+    {
+        if (super.onMouseDragged(click, dragXAmount, dragYAmount))
+        {
+            return true;
+        }
+
+        return this.getListWidget() != null && this.getListWidget().onMouseDragged(click, dragXAmount, dragYAmount);
     }
 
     @Override
@@ -159,6 +212,17 @@ public abstract class GuiListBase<TYPE, WIDGET extends WidgetListEntryBase<TYPE>
     }
 
     @Override
+    public boolean preeditUpdated(PreeditEvent event)
+    {
+        if (super.preeditUpdated(event))
+        {
+            return true;
+        }
+
+        return this.getListWidget() != null && this.getListWidget().preeditUpdated(event);
+    }
+
+    @Override
     public void resize(int width, int height)
     {
         super.resize(width, height);
@@ -170,23 +234,23 @@ public abstract class GuiListBase<TYPE, WIDGET extends WidgetListEntryBase<TYPE>
     }
 
     @Override
-    public void drawContents(GuiContext ctx, int mouseX, int mouseY, float partialTicks)
+    public void drawContents(GuiContext ctx)
     {
         if (this.getListWidget() != null)
         {
-            this.getListWidget().drawContents(ctx, mouseX, mouseY, partialTicks);
+            this.getListWidget().drawContents(ctx);
         }
     }
 
     @Override
-    protected void drawHoveredWidget(GuiContext ctx, int mouseX, int mouseY)
+    protected void drawHoveredWidget(GuiContext ctx)
     {
-        super.drawHoveredWidget(ctx, mouseX, mouseY);
+        super.drawHoveredWidget(ctx);
 
         if (this.getListWidget() != null && this.shouldRenderHoverStuff())
         {
-            this.getListWidget().drawHoveredWidget(ctx, mouseX, mouseY);
-            this.getListWidget().drawButtonHoverTexts(ctx, mouseX, mouseY, 0f);
+            this.getListWidget().drawHoveredWidget(ctx);
+            this.getListWidget().drawHoverTexts(ctx);
         }
     }
 }
