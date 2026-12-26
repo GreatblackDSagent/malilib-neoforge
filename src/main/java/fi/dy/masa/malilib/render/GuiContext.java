@@ -814,7 +814,7 @@ public class GuiContext extends GuiGraphicsExtractor
 
 	public void renderTooltip(final List<Component> lines, final int xo, final int yo)
 	{
-		this.setComponentTooltipForNextFrame(this.fontRenderer(), lines, xo, yo, null);
+		this.setComponentTooltipForNextFrame(this.fontRenderer(), lines, xo, yo, (Identifier) null);
 	}
 
 	public void renderTooltip(final List<Component> lines, final int xo, final int yo, @Nullable final Identifier style)
